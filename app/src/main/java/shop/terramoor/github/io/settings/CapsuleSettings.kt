@@ -80,6 +80,7 @@ internal data class CapsuleSettings(
     val lyricTintMode: LyricTintMode = LyricTintMode.GRADIENT,
     val showCover: Boolean = true,
     val showWaveform: Boolean = true,
+    val realtimeMediaWave: Boolean = false,
     val borderProgress: Boolean = false,
     val borderProgressFollowTint: Boolean = false,
     val borderProgressKeepNativeOnDark: Boolean = false,
@@ -151,6 +152,7 @@ internal data class CapsuleSettings(
         const val ARTWORK_BACKGROUND_ALPHA = 191
         const val SHOW_COVER = "show_cover"
         const val SHOW_WAVEFORM = "show_waveform"
+        const val REALTIME_MEDIA_WAVE = "realtime_media_wave"
         const val BORDER_PROGRESS = "border_progress"
         const val BORDER_PROGRESS_FOLLOW_TINT = "border_progress_follow_tint"
         const val BORDER_PROGRESS_KEEP_NATIVE_ON_DARK = "border_progress_keep_native_on_dark"
@@ -200,6 +202,7 @@ internal data class CapsuleSettings(
                     else LyricTintMode.fromStored(storedTintMode) ?: defaults.lyricTintMode,
                 showCover = prefs.getBoolean(SHOW_COVER, defaults.showCover),
                 showWaveform = prefs.getBoolean(SHOW_WAVEFORM, defaults.showWaveform),
+                realtimeMediaWave = prefs.getBoolean(REALTIME_MEDIA_WAVE, defaults.realtimeMediaWave),
                 borderProgress = prefs.getBoolean(BORDER_PROGRESS, defaults.borderProgress),
                 borderProgressFollowTint = prefs.getBoolean(BORDER_PROGRESS_FOLLOW_TINT, defaults.borderProgressFollowTint),
                 borderProgressKeepNativeOnDark = prefs.getBoolean(BORDER_PROGRESS_KEEP_NATIVE_ON_DARK, defaults.borderProgressKeepNativeOnDark),

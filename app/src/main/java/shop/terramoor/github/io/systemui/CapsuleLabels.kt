@@ -6,6 +6,8 @@ import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Path
+import android.graphics.Paint
+import android.graphics.Color
 import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
@@ -32,6 +34,7 @@ internal class CapsuleLabels(
 ) {
     private val capsule = target.capsule
     private val waveformBounds = RectF()
+    private val waveformPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val hdrWindow = CapsuleHdrWindow(capsule)
     private val density = capsule.resources.displayMetrics.density
     private val japaneseFont: JapaneseLyricFont = JapaneseLyricFont(capsule.context, modulePackage, onFontFailure) {
@@ -73,6 +76,8 @@ internal class CapsuleLabels(
     private val trackInfoMarquee = TrackInfoDisplayMarquee()
     private val redrawContent = Runnable { if (capsule.isShown) capsule.invalidate() }
     private var displaySettings: CapsuleSettings? = null
+    private var realtimeWaveLevels: FloatArray? = null
+    private var realtimeWavePaused = false
     private var requestedLyricHdrRatio = 1f
     private var requestedProgressHdrRatio = 1f
     private var sizedParams: ViewGroup.LayoutParams? = null
@@ -426,7 +431,7 @@ internal class CapsuleLabels(
         advanceColors(now)
         val artworkLayers = backgrounds.sample(now)
         val inkLayers = inks.sample(now)
-        if (displayLine == null && artworkLayers.keys.none { it != null }) return "NO_LYRIC_OR_ARTWORK"
+        if (displayLine == null && artworkLayers.keys.none { it != null } && realtimeWaveLevels == null) return "NO_LYRIC_OR_ARTWORK"
         val width = capsule.width
         val height = capsule.height.toFloat()
         if (width <= 0 || height <= 0) return "EMPTY_DRAWING_AREA"
@@ -465,6 +470,7 @@ internal class CapsuleLabels(
                     }
                 }
             }
+            if (!realtimeWavePaused) realtimeWaveLevels?.let { drawRealtimeWave(canvas, it) }
             val line = displayLine ?: return "ARTWORK_ONLY"
             val settings = displaySettings ?: return "ARTWORK_ONLY"
             val lens = if (settings.trueFullScreen) null else {
@@ -549,6 +555,58 @@ internal class CapsuleLabels(
             child = parent
         }
         return waveformLeftPastCamera(layoutLeft, waveformBounds.left, cameraRight, width)
+    }
+
+    fun updateRealtimeWave(levels: FloatArray?) {
+        val settings = displaySettings
+        realtimeWaveLevels = levels?.takeIf { settings?.realtimeMediaWave == true && settings.showWaveform && it.size == 6 }
+        enforceNativeVisibility()
+        capsule.postInvalidateOnAnimation()
+    }
+
+    fun setRealtimeWavePaused(paused: Boolean) {
+        if (realtimeWavePaused == paused) return
+        realtimeWavePaused = paused
+        enforceNativeVisibility()
+        capsule.postInvalidateOnAnimation()
+    }
+
+    fun drawPausedRealtimeWave(canvas: Canvas) {
+        if (realtimeWavePaused) drawRealtimeWave(canvas, null)
+    }
+
+    private fun drawRealtimeWave(canvas: Canvas, levels: FloatArray?) {
+        if (!capsule.isShown) return
+        val wave = target.waveform
+        if (wave.width <= 0 || wave.height <= 0) return
+        waveformBounds.set(0f, 0f, wave.width.toFloat(), wave.height.toFloat())
+        var child = wave
+        while (child !== capsule) {
+            val parent = child.parent as? View ?: return
+            if (!child.matrix.isIdentity) child.matrix.mapRect(waveformBounds)
+            waveformBounds.offset((child.left - parent.scrollX).toFloat(), (child.top - parent.scrollY).toFloat())
+            child = parent
+        }
+        if (waveformBounds.isEmpty || waveformBounds.right <= waveformBounds.left) return
+        val density = capsule.resources.displayMetrics.density
+        val barWidth = BAR_WIDTH_DP * density
+        val gap = BAR_GAP_DP * density
+        val total = BAR_COUNT * barWidth + (BAR_COUNT - 1) * gap
+        val first = waveformBounds.centerX() - total / 2f + barWidth / 2f
+        val minimumHeight = barWidth
+        val maximumHeight = minOf(waveformBounds.height() * 0.72f, MAX_BAR_HEIGHT_DP * density)
+        val image = wave as? android.widget.ImageView
+        waveformPaint.color = image?.imageTintList?.getColorForState(image.drawableState, Color.WHITE) ?: Color.WHITE
+        waveformPaint.alpha = image?.drawable?.alpha ?: 255
+        for (index in 0 until BAR_COUNT) {
+            val level = levels?.get(index)?.coerceIn(0f, 1f) ?: 0f
+            val height = minimumHeight + (maximumHeight - minimumHeight).coerceAtLeast(0f) * level
+            val centerX = first + index * (barWidth + gap)
+            val top = waveformBounds.centerY() - height / 2f
+            val radius = minOf(barWidth, height) / 2f
+            canvas.drawRoundRect(centerX - barWidth / 2f, top, centerX + barWidth / 2f,
+                top + height, radius, radius, waveformPaint)
+        }
     }
 
     private fun layoutLeft(view: View, fallback: Float): Float {
@@ -646,7 +704,11 @@ internal class CapsuleLabels(
     }
 
     fun enforceNativeVisibility() {
-        val settings = displaySettings ?: return
+        val settings = displaySettings
+        if (settings == null) {
+            waveformVisibility.apply(realtimeWavePaused)
+            return
+        }
         fun updateSlot(slot: NativeSlotVisibility?, hide: Boolean) {
             val hiddenFraction = (takeoverProgress / 0.75f).coerceAtMost(1f)
             when {
@@ -656,7 +718,11 @@ internal class CapsuleLabels(
             }
         }
         updateSlot(coverVisibility, !settings.showCover)
-        updateSlot(waveformVisibility, !settings.showWaveform)
+        if (realtimeWavePaused) {
+            waveformVisibility.apply(true)
+        } else {
+            updateSlot(waveformVisibility, !settings.showWaveform || realtimeWaveLevels != null)
+        }
         val hideStock = replaceNativeText && displayLine != null
         updateSlot(titleStockVisibility, hideStock)
         updateSlot(translationStockVisibility, hideStock)
@@ -671,7 +737,7 @@ internal class CapsuleLabels(
         if (hasNativeReturn && animate) return
         if (!animate || displaySettings == null || takeoverProgress <= 0f ||
             !ValueAnimator.areAnimatorsEnabled()) {
-            close()
+            close(preservePausedWave = true)
             return
         }
         val startProgress = takeoverProgress
@@ -684,7 +750,7 @@ internal class CapsuleLabels(
         clock = clock?.let { it.copy(basePositionMs = it.position(now) + it.lyricDelayMs, moving = false) }
         trackInfoMarquee.setPaused(now, true)
         if (viewport.inset > 0) suspendViewport()
-        val animator = transitionAnimator(startProgress, 0f, startWidth, endWidth) { close() }
+        val animator = transitionAnimator(startProgress, 0f, startWidth, endWidth) { close(preservePausedWave = true) }
         nativeReturn = animator
         animator.start()
     }
@@ -697,19 +763,21 @@ internal class CapsuleLabels(
         animator?.cancel()
     }
 
-    fun close() {
+    fun close(preservePausedWave: Boolean = false) {
         stopNativeReturnAnimator()
         cancelNativeTakeover()
         replaceNativeText = isCos16
         hdrWindow.setRequestedRatio(1f)
         suspendViewport()
+        if (!preservePausedWave) realtimeWavePaused = false
+        waveformVisibility.apply(realtimeWavePaused)
+        realtimeWaveLevels = null
         val previousSettings = displaySettings ?: return
         displaySettings = null
         nativePresentationWidth = null
         takeoverFillerFraction = 1f
         capsule.removeCallbacks(redrawContent)
         coverVisibility.restore()
-        waveformVisibility.restore()
         leftSectionVisibility?.restore()
         rightSectionVisibility?.restore()
         titleStockVisibility?.restore()
@@ -741,5 +809,9 @@ internal class CapsuleLabels(
     private companion object {
         const val NATIVE_TAKEOVER_MS = 280L
         const val NATIVE_TAKEOVER_WAIT_MS = 450L
+        const val BAR_COUNT = 6
+        const val BAR_WIDTH_DP = 1.8f
+        const val BAR_GAP_DP = 1.2f
+        const val MAX_BAR_HEIGHT_DP = 12f
     }
 }

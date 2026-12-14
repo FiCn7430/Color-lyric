@@ -120,7 +120,7 @@ internal fun TuningOverviewPage(
 private fun TuningSectionIcon(section: TuningSection) {
     // Keep a shared row footprint; compensate for each glyph's optical bounds.
     val modifier = Modifier.size(24.dp)
-    val tint = COUITheme.colorScheme.primary
+    val tint = if (COUITheme.colorScheme.isDark) Color.White else Color.Black
     when (section) {
         TuningSection.COLOR_BACKGROUND -> Box(modifier, contentAlignment = Alignment.Center) {
             Icon(painterResource(R.drawable.ic_tuning_color_background), null, Modifier.size(22.dp), tint = tint)
@@ -417,6 +417,17 @@ internal fun TuningCategoryPage(
                             title = stringResource(R.string.show_waveform),
                             enabled = ready,
                         )
+                    }
+                    item("realtimeMediaWave") {
+                        ExpandableGroupContent(expanded = settings.showWaveform) {
+                            TactileSwitchPreference(
+                                checked = settings.realtimeMediaWave,
+                                onCheckedChange = { app.set(CapsuleSettings.REALTIME_MEDIA_WAVE, it) },
+                                title = stringResource(R.string.realtime_media_wave),
+                                summary = stringResource(R.string.realtime_media_wave_summary),
+                                enabled = ready,
+                            )
+                        }
                     }
                 }
                 SettingsPreferenceGroup(null) {

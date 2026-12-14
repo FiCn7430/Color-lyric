@@ -209,6 +209,8 @@
     <string name="section_capsule_elements">Capsule elements</string>
     <string name="show_cover">Show cover art</string>
     <string name="show_waveform">Show audio bars</string>
+    <string name="realtime_media_wave" tools:ignore="MissingTranslation">Real-time media waveform</string>
+    <string name="realtime_media_wave_summary" tools:ignore="MissingTranslation">Animate the bars with the currently playing audio.</string>
     <string name="border_progress" tools:ignore="MissingTranslation">Border playback progress</string>
     <string name="border_progress_follow_tint" tools:ignore="MissingTranslation">Follow lyric colors</string>
     <string name="border_progress_keep_native_on_dark" tools:ignore="MissingTranslation">Keep native border on dark backgrounds</string>

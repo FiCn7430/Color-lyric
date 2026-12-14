@@ -207,6 +207,8 @@
     <string name="section_capsule_elements">胶囊元素</string>
     <string name="show_cover">显示歌曲封面</string>
     <string name="show_waveform">显示律动频段</string>
+    <string name="realtime_media_wave">媒体实时律动</string>
+    <string name="realtime_media_wave_summary">让频段随当前播放的声音实时变化。</string>
     <string name="border_progress">描边播放进度条</string>
     <string name="border_progress_follow_tint">跟随着色</string>
     <string name="border_progress_keep_native_on_dark">暗色背景保留原生描边</string>

@@ -33,6 +33,7 @@ internal object CapsuleBackup {
             .put(CapsuleSettings.LYRIC_TINT_MODE, settings.lyricTintMode.name)
             .put(CapsuleSettings.SHOW_COVER, settings.showCover)
             .put(CapsuleSettings.SHOW_WAVEFORM, settings.showWaveform)
+            .put(CapsuleSettings.REALTIME_MEDIA_WAVE, settings.realtimeMediaWave)
             .put(CapsuleSettings.BORDER_PROGRESS, settings.borderProgress)
             .put(CapsuleSettings.BORDER_PROGRESS_FOLLOW_TINT, settings.borderProgressFollowTint)
             .put(CapsuleSettings.BORDER_PROGRESS_KEEP_NATIVE_ON_DARK, settings.borderProgressKeepNativeOnDark)
@@ -122,6 +123,7 @@ internal object CapsuleBackup {
                 else LyricTintMode.fromStored(storedTintMode) ?: error("Invalid lyric tint mode"),
             showCover = if (version < 5) true else flag(CapsuleSettings.SHOW_COVER),
             showWaveform = if (version < 5) true else flag(CapsuleSettings.SHOW_WAVEFORM),
+            realtimeMediaWave = data.opt(CapsuleSettings.REALTIME_MEDIA_WAVE) as? Boolean ?: false,
             borderProgress = data.opt(CapsuleSettings.BORDER_PROGRESS) as? Boolean ?: false,
             borderProgressFollowTint = data.opt(CapsuleSettings.BORDER_PROGRESS_FOLLOW_TINT) as? Boolean ?: false,
             borderProgressKeepNativeOnDark = data.opt(CapsuleSettings.BORDER_PROGRESS_KEEP_NATIVE_ON_DARK) as? Boolean ?: false,
@@ -181,6 +183,7 @@ internal fun SharedPreferences.Editor.writeSettings(settings: CapsuleSettings) {
     putString(CapsuleSettings.LYRIC_TINT_MODE, settings.lyricTintMode.name)
     putBoolean(CapsuleSettings.SHOW_COVER, settings.showCover)
     putBoolean(CapsuleSettings.SHOW_WAVEFORM, settings.showWaveform)
+    putBoolean(CapsuleSettings.REALTIME_MEDIA_WAVE, settings.realtimeMediaWave)
     putBoolean(CapsuleSettings.BORDER_PROGRESS, settings.borderProgress)
     putBoolean(CapsuleSettings.BORDER_PROGRESS_FOLLOW_TINT, settings.borderProgressFollowTint)
     putBoolean(CapsuleSettings.BORDER_PROGRESS_KEEP_NATIVE_ON_DARK, settings.borderProgressKeepNativeOnDark)

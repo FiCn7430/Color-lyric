@@ -148,6 +148,7 @@ class TerraMoorApp : Application(), XposedServiceHelper.OnServiceListener {
             CapsuleSettings.LYRIC_TINT_ENABLED -> current.copy(lyricTintEnabled = checked)
             CapsuleSettings.SHOW_COVER -> current.copy(showCover = checked)
             CapsuleSettings.SHOW_WAVEFORM -> current.copy(showWaveform = checked)
+            CapsuleSettings.REALTIME_MEDIA_WAVE -> current.copy(realtimeMediaWave = checked)
             CapsuleSettings.BORDER_PROGRESS -> current.copy(borderProgress = checked)
             CapsuleSettings.BORDER_PROGRESS_FOLLOW_TINT -> current.copy(borderProgressFollowTint = checked)
             CapsuleSettings.BORDER_PROGRESS_KEEP_NATIVE_ON_DARK -> current.copy(borderProgressKeepNativeOnDark = checked)

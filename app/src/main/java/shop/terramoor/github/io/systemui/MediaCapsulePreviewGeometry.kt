@@ -21,8 +21,8 @@ internal fun capsuleLyricsLeft(artworkRight: Float, density: Float, settings: Ca
 
 internal fun capsuleLyricsRight(width: Float, waveformLeft: Float, density: Float, settings: CapsuleSettings): Float =
     if (settings.showWaveform) {
-        // Use 5 dp of leading space in the waveform slot.
-        minOf(width, waveformLeft + 5f * density)
+        // Use 5 dp of leading space in the waveform slot, with 1 dp extra clearance for live bars.
+        minOf(width, waveformLeft + (5f - if (settings.realtimeMediaWave) 1f else 0f) * density)
     } else {
         width - 3f * density
     }

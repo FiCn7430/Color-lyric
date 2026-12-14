@@ -81,6 +81,7 @@ internal class CapsuleRuntime(
     private var interludeHandoffPendingUntil: Long? = null
     private var nativeDrawableWidthOwner: ViewGroup? = null
     private var lastNativeDrawableWidth: Int? = null
+    private var realtimeMediaWave: CapsuleRealtimeMediaWave? = null
     private val interludeStatusBarSpace = InterludeStatusBarSpace()
     private val centeredMedia = WeakHashMap<ViewGroup, String>()
     private val strokeIntensityByCapsule = WeakHashMap<View, Float>()
@@ -155,6 +156,7 @@ internal class CapsuleRuntime(
         if (labels?.hasNativeTakeover == true) {
             protect("Native media takeover") { labels?.let(::prepareNativeTakeover) }
             if (labels?.hasNativeTakeover == true) return@OnPreDrawListener true
+            updateRealtimeMediaWave()
         }
         val viewportBinding = labels?.takeIf { it.hasInterludeViewport }
         if (viewportBinding != null) {
@@ -189,6 +191,7 @@ internal class CapsuleRuntime(
             "background=${settings.artwork}, firstOpacity=${settings[CapsuleTuning.FIRST_ROW_OPACITY]}, " +
             "secondOpacity=${settings[CapsuleTuning.SECOND_ROW_OPACITY]}")
         if (settings == previous) return
+        updateRealtimeMediaWave()
         if (settings[CapsuleTuning.BORDER_PROGRESS_BRIGHTNESS] !=
             previous[CapsuleTuning.BORDER_PROGRESS_BRIGHTNESS] ||
             settings.borderProgressStart != previous.borderProgressStart) {
@@ -262,6 +265,29 @@ internal class CapsuleRuntime(
         } else {
             aodOverlay.onAodHidden()
         }
+    }
+
+    private fun updateRealtimeMediaWave() {
+        val binding = labels
+        val controller = session?.controller
+        val active = settings.enabled && settings.showWaveform && settings.realtimeMediaWave &&
+            !mediaOwnerBlocked && closingMedia == null
+        binding?.setRealtimeWavePaused(active && session?.isPaused == true)
+        if (!active) {
+            realtimeMediaWave?.update(null, false, false, false)
+            return
+        }
+        val context = binding?.target?.capsule?.context ?: root?.context ?: hostView?.context
+        if (context == null) {
+            realtimeMediaWave?.update(null, false, false, false)
+            return
+        }
+        val wave = realtimeMediaWave ?: CapsuleRealtimeMediaWave(context, main, { levels ->
+            labels?.updateRealtimeWave(levels)
+        }, diagnostics).also { realtimeMediaWave = it }
+        val visible = binding?.target?.capsule?.isShown == true && !binding.hasNativeReturn &&
+            !binding.hasNativeTakeover && !binding.nativeWhilePaused
+        wave.update(controller?.packageName, active, session?.isPlaying == true, visible)
     }
 
     fun bindAodMediaViews(
@@ -470,6 +496,7 @@ internal class CapsuleRuntime(
 
     fun hostDetached(instance: Any) = onMain("Capsule detach") {
         if (hostView === host.view(instance)) {
+            realtimeMediaWave?.update(null, false, false, false)
             stopObservation(releaseMedia = false)
             hostView = null
             trace("host", "DETACHED")
@@ -822,11 +849,14 @@ internal class CapsuleRuntime(
 
     fun draw(instance: Any, canvas: Canvas) {
         val binding = labels ?: return
-        if (binding.nativeWhilePaused && !binding.hasNativeReturn) return
         val contract = plugin ?: return
         val candidate = media ?: return
         val capsule = binding.target.capsule
         if (capsule !== instance || session?.token != candidate.token || !contract.hasOwner(capsule, candidate.key)) return
+        if (binding.nativeWhilePaused && !binding.hasNativeReturn) {
+            binding.drawPausedRealtimeWave(canvas)
+            return
+        }
         val animatedWidth = contract.animatedDrawingWidth(capsule)
         if (!binding.hasNativeReturn && animatedWidth == null && centeredMedia[capsule] != candidate.key && capsule.width > 0) {
             val center = capsule.topDisplayCutout()?.exactCenterX()
@@ -836,6 +866,7 @@ internal class CapsuleRuntime(
             }
         }
         val result = binding.draw(canvas, animatedWidth)
+        binding.drawPausedRealtimeWave(canvas)
         currentMediaCardScene(binding)?.takeIf { result == "LYRICS_DRAWN" }?.let {
             val visibleWidth = minOf(binding.viewportWidth, animatedWidth ?: capsule.width)
             if (it.peakDrawnWidth == 0) {
@@ -1228,6 +1259,7 @@ internal class CapsuleRuntime(
             fun node(view: View) = "${view.javaClass.name}(${view.width}x${view.height},shown=${view.isShown})"
             diagnostics.note("Native capsule bound: capsule=${node(target.capsule)}, titleFrame=${node(target.title.frame)}, title=${node(target.title.stock)}")
             diagnostics.note("Native capsule slots: translationFrame=${node(target.translation.frame)}, translation=${node(target.translation.stock)}, artwork=${node(target.artwork)}, waveform=${node(target.waveform)}")
+            updateRealtimeMediaWave()
         }
         if (forceRender || newSession || newBinding || renderedShown != target.capsule.isShown) {
             render()
@@ -1257,6 +1289,7 @@ internal class CapsuleRuntime(
         val watch = session ?: return
         val shown = binding.target.capsule.isShown
         renderedShown = shown
+        updateRealtimeMediaWave()
         if (watch.isPaused && settings.pauseBehavior == PauseBehavior.RESTORE_NATIVE) {
             restoreNativeCapsule(binding, "Using native media capsule while paused")
             return
@@ -1405,6 +1438,7 @@ internal class CapsuleRuntime(
             pauseTrackInfoScroll = settings.pauseTrackInfoScroll && session?.isPaused == true,
             animateNativeTakeover = !isCos16Mode && binding.target.capsule.isShown &&
                 binding.target.capsule.width > 0 && plugin?.supportsInterludeViewport(binding.target.capsule) == true)
+        updateRealtimeMediaWave()
         if (!binding.shouldReserveCompactStatusBarSpace) updateInterludeStatusBarSpace(compact = false)
         updatePauseOwner(binding)
         val kind = when {
@@ -1473,6 +1507,7 @@ internal class CapsuleRuntime(
         lastTintDrawResult = null
         val binding = labels
         labels = null
+        realtimeMediaWave?.update(packageName = null, enabled = false, playing = false, visible = false)
         if (binding != null) {
             binding.close()
             diagnostics.note("Native capsule content restored and labels released")
@@ -1486,6 +1521,8 @@ internal class CapsuleRuntime(
         main.removeCallbacks(noLyricsCheck)
         val current = session
         session = null
+        labels?.setRealtimeWavePaused(false)
+        realtimeMediaWave?.update(packageName = null, enabled = false, playing = false, visible = false)
         current?.cancelMetadataExpiry()
         updatePauseOwner()
         when {
@@ -1548,6 +1585,7 @@ internal class CapsuleRuntime(
             private set
         fun tintCorrelation() = "pid=${android.os.Process.myPid()}, session=${System.identityHashCode(this)}, track=$trackSequence, calculation=${tint.calculationId}"
         val hasPlaybackPosition: Boolean get() = playback.hasPosition
+        val isPlaying: Boolean get() = lastPlaybackState == PlaybackState.STATE_PLAYING
         var timeline: Timeline? = null
             private set
         var duration = 0L
@@ -1655,6 +1693,7 @@ internal class CapsuleRuntime(
                 if (state?.state == PlaybackState.STATE_PLAYING) updatePauseOwner(restore = false)
                 diagnostics.note("Playback state=${state?.state}, positionMs=${state?.position}, speed=${state?.playbackSpeed}, seek=$seek, expectedMs=$expectedPosition, durationMs=$duration")
             }
+            updateRealtimeMediaWave()
         }
 
         fun playbackClock(): PlaybackClock = playback.clock(duration)
