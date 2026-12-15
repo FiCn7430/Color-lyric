@@ -8,6 +8,12 @@
 - 内容：只写功能行为、处理边界和用户可见结果。
 - 代码：每项末尾写对应源码路径和行号。
 
+## 切歌宽度与媒体实时律动（2026-12-15）
+
+- 流体云稳定显示歌词时，切歌更新封面和标题不会再触发原生宽度动画。保留旧版回调兼容和系统原有的展开、收起动画。
+- 开启「显示律动频段」和「媒体实时律动」后，播放时显示实时频段。采样无法启动时保留歌词，频段沿用系统律动。
+- 代码：`app/src/main/java/shop/terramoor/github/io/systemui/NativeContract.kt:364`、`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleRuntime.kt:1023`、`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleRuntime.kt:288`、`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleRealtimeMediaWave.kt:29`。
+
 ## 摄像头避让间距滑块（2026-12-08）
 
 - 在「流体云布局」增加每侧 0–8dp 的额外留白滑块，默认 0dp，连续与整字避让共用配置；真全面屏时禁用，沿用原有模糊宽度和摄像头坐标缩放换算。
