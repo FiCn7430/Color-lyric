@@ -1,5 +1,7 @@
 # Color lyric
 
+[简体中文](README.md) · [日本語](README.ja.md) · [English](README.en.md)
+
 在 ColorOS 16 / 17 原生流体云中显示歌词的 LSPosed 模块。支持逐字高亮、双排歌词、封面着色和实时调整样式。
 
 ## 预览
