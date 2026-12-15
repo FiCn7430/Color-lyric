@@ -374,4 +374,5 @@
     <string name="upgrade_provider_title">Désactiver le fournisseur de paroles précédent</string>
     <string name="upgrade_provider_message">Si %1$s était activé avant la mise à jour, désactivez le module dans LSPosed → Modules et redémarrez le téléphone.</string>
     <string name="upgrade_provider_hold">Maintenez appuyé pour confirmer</string>
+    <string name="lyrics_cache_count_and_space">%1$s · %2$.2f Mo utilisés</string>
 </resources>

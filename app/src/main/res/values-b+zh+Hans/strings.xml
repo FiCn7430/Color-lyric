@@ -454,4 +454,5 @@
     <string name="qq_music_login_description">使用 QQ 音乐登录态搜索和获取歌词，失败后自动使用匿名请求。</string>
     <string name="qq_music_login_save_failed">无法保存 QQ 音乐登录设置。</string>
     <string name="tune_camera_clearance">摄像头避让间距（每侧）</string>
+    <string name="lyrics_cache_count_and_space">%1$s，共占用 %2$.2f MB 空间</string>
 </resources>

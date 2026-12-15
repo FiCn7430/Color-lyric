@@ -373,4 +373,5 @@
     <string name="upgrade_provider_title">Schakel de oude songtekstprovider uit</string>
     <string name="upgrade_provider_message">Als %1$s vóór de update was ingeschakeld, schakel de module dan uit in LSPosed → Modules en herstart de telefoon.</string>
     <string name="upgrade_provider_hold">Houd ingedrukt om te bevestigen</string>
+    <string name="lyrics_cache_count_and_space">%1$s · %2$.2f MB in gebruik</string>
 </resources>

@@ -373,4 +373,5 @@
     <string name="upgrade_provider_title">Wyłącz poprzedniego dostawcę tekstów</string>
     <string name="upgrade_provider_message">Jeśli przed aktualizacją włączono %1$s, wyłącz moduł w LSPosed → Moduły i uruchom ponownie telefon.</string>
     <string name="upgrade_provider_hold">Przytrzymaj, aby potwierdzić</string>
+    <string name="lyrics_cache_count_and_space">%1$s · zajmuje %2$.2f MB</string>
 </resources>

@@ -405,4 +405,5 @@
     <string name="qq_music_login_save">儲存登入狀態</string>
     <string name="qq_music_login_description">使用 QQ 音樂登入狀態搜尋和取得歌詞，失敗後自動使用匿名請求。</string>
     <string name="qq_music_login_save_failed">無法儲存 QQ 音樂登入設定。</string>
+    <string name="lyrics_cache_count_and_space">%1$s，共占用 %2$.2f MB 空間</string>
 </resources>

@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+from urllib.error import HTTPError
 import urllib.request
 
 
@@ -60,7 +61,11 @@ def main():
     try:
         authors = merged_authors()
     except (OSError, ValueError, KeyError, TypeError) as error:
-        print(f'无法更新贡献者名单，使用内置名单（{type(error).__name__}）。')
+        if isinstance(error, HTTPError) and error.code == 403 and error.headers.get('X-RateLimit-Remaining') == '0':
+            print('GitHub API 请求额度已用完，将使用内置贡献者名单继续编译。')
+        else:
+            reason = f'HTTP {error.code}' if isinstance(error, HTTPError) else type(error).__name__
+            print(f'无法更新贡献者名单，使用内置名单（{reason}）。')
         authors = {}
     for key, (login, user_id) in sorted(authors.items()):
         roster.setdefault(key, login)

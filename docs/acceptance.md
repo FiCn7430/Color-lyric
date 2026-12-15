@@ -8,6 +8,11 @@
 - 内容：只写功能行为、处理边界和用户可见结果。
 - 代码：每项末尾写对应源码路径和行号。
 
+## 缓存占用空间（2026-12-15）
+
+- 歌词缓存和翻译缓存各自在已缓存首数后显示缓存内容的总大小，单位为 MB，保留两位小数。
+- 代码：`app/src/main/java/shop/terramoor/github/io/settings/BuiltinLyricsPage.kt:479`、`third_party/coloros-lyrics-providers/universal-runtime/main/kotlin/io/github/andrealtb/coloroslyrics/provider/universal/cache/UniversalLyricCache.kt:199`。
+
 ## 切歌宽度与媒体实时律动（2026-12-15）
 
 - 流体云稳定显示歌词时，切歌更新封面和标题不会再触发原生宽度动画。保留旧版回调兼容和系统原有的展开、收起动画。

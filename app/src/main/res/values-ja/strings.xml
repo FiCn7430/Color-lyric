@@ -442,4 +442,5 @@
     <string name="qq_music_login_save">セッションを保存</string>
     <string name="qq_music_login_description">QQ 音楽のログイン情報を使って歌詞を検索・取得します。取得できない場合はログインなしで再試行します。</string>
     <string name="qq_music_login_save_failed">QQ 音楽のログイン設定を保存できませんでした。</string>
+    <string name="lyrics_cache_count_and_space">%1$s（使用容量 %2$.2f MB）</string>
 </resources>

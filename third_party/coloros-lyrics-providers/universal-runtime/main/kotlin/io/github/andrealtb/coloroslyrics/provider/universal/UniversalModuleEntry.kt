@@ -1559,6 +1559,7 @@ class UniversalModuleEntry : XposedModule() {
                             .put("translationLanguageTag", row.translationLanguageTag))
                     }
                     response.putExtra(UniversalSnapshotStore.EXTRA_CACHE_TOTAL, page.total)
+                    page.totalBytes?.let { response.putExtra(UniversalSnapshotStore.EXTRA_CACHE_TOTAL_BYTES, it) }
                     response.putExtra(UniversalSnapshotStore.EXTRA_CACHE_PAYLOAD, result.toString())
                     true
                 }

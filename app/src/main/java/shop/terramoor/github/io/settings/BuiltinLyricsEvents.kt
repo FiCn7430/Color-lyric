@@ -44,6 +44,7 @@ internal object BuiltinLyricsEvents {
         val failed: Boolean = false,
         val rows: List<CacheRow> = emptyList(),
         val total: Int = 0,
+        val totalBytes: Long? = null,
     )
     data class NoLyricsResult(val requestId: Long, val success: Boolean, val key: String, val payload: String?)
 
@@ -174,6 +175,8 @@ internal object BuiltinLyricsEvents {
                 loading = false, failed = false,
                 rows = (if (offset == 0) items else page.rows + items).distinctBy { it.key },
                 total = intent.getIntExtra(UniversalSnapshotStore.EXTRA_CACHE_TOTAL, items.size),
+                totalBytes = intent.getLongExtra(UniversalSnapshotStore.EXTRA_CACHE_TOTAL_BYTES, -1L)
+                    .takeIf { it >= 0L } ?: page.totalBytes,
             )
             return
         }

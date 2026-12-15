@@ -373,4 +373,5 @@
     <string name="upgrade_provider_title">Matikan penyedia lirik lama</string>
     <string name="upgrade_provider_message">Jika %1$s dihidupkan sebelum kemas kini, matikan modul dalam LSPosed → Modul dan mulakan semula telefon.</string>
     <string name="upgrade_provider_hold">Tekan lama untuk mengesahkan</string>
+    <string name="lyrics_cache_count_and_space">%1$s · %2$.2f MB digunakan</string>
 </resources>

@@ -454,7 +454,8 @@ internal fun BuiltinLyricsPage(
             if (cachePage.ai == ai && cachePage.query.isEmpty()) unfilteredPage = cachePage
         }
         val currentPage = cachePage.takeIf { it.ai == ai && it.query == cacheTerm }
-        val totalCached = snapshot["cachedSongs"]?.toIntOrNull()?.takeUnless { ai }
+        val totalCached = unfilteredPage?.takeIf { it.totalBytes != null }?.total
+            ?: snapshot["cachedSongs"]?.toIntOrNull()?.takeUnless { ai }
             ?: unfilteredPage?.total ?: 0
         if (confirmClearCache) {
             val dismiss = dismissClearCache
@@ -474,7 +475,12 @@ internal fun BuiltinLyricsPage(
         val searching = cacheSearchState.isResultsVisible
         fun listContent(page: BuiltinLyricsEvents.CachePage?, searching: Boolean): androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
             item(key = "cache-count") {
-                SettingSummary(stringResource(R.string.lyrics_cache_count, if (searching) page?.total ?: 0 else totalCached),
+                val count = stringResource(R.string.lyrics_cache_count, if (searching) page?.total ?: 0 else totalCached)
+                val totalBytes = page?.totalBytes
+                val summary = if (!searching && totalBytes != null) {
+                    stringResource(R.string.lyrics_cache_count_and_space, count, totalBytes / 1_000_000.0)
+                } else count
+                SettingSummary(summary,
                     Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp))
             }
             if (page != null) {

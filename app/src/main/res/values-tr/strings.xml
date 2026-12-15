@@ -376,4 +376,5 @@
     <string name="upgrade_provider_title">Eski şarkı sözü sağlayıcısını kapatın</string>
     <string name="upgrade_provider_message">Güncellemeden önce %1$s açıksa LSPosed → Modüller bölümünden modülü kapatıp telefonu yeniden başlatın.</string>
     <string name="upgrade_provider_hold">Onaylamak için basılı tutun</string>
+    <string name="lyrics_cache_count_and_space">%1$s · %2$.2f MB kullanılıyor</string>
 </resources>

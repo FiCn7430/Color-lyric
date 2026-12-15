@@ -33,7 +33,7 @@ internal open class LyricCacheDatabase(
         val key: String, val title: String, val artist: String, val source: String,
         val translationLanguageTag: String? = null,
     )
-    data class Page(val rows: List<Entry>, val total: Int)
+    data class Page(val rows: List<Entry>, val total: Int, val totalBytes: Long? = null)
 
     private var connection: SQLiteDatabase? = null
     private var clearGeneration = 0L
@@ -194,6 +194,14 @@ internal open class LyricCacheDatabase(
                 }.getOrDefault(cursor.getString(3))
                 val language = if (translations) cursor.getString(4) else null
                 rows += Entry(cursor.getString(0), cursor.getString(1), cursor.getString(2), source, language)
+            }
+        }
+        if (term.isEmpty() && offset == 0) {
+            return database.rawQuery(
+                "SELECT COUNT(*), COALESCE(SUM(LENGTH(CAST(payload AS BLOB))), 0) FROM $TABLE WHERE $matching", args,
+            ).use { cursor ->
+                check(cursor.moveToFirst())
+                Page(rows, cursor.getInt(0), cursor.getLong(1))
             }
         }
         val total = DatabaseUtils.longForQuery(database, "SELECT COUNT(*) FROM $TABLE WHERE $matching", args)
