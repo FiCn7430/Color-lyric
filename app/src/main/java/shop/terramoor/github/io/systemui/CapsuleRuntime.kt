@@ -78,6 +78,9 @@ internal class CapsuleRuntime(
     private var labels: CapsuleLabels? = null
     private var closingMedia: ClosingMedia? = null
     private var mediaCardScene: MediaCardScene? = null
+    private var boundsAnimationBinding: CapsuleLabels? = null
+    private var appReturnScene: Pair<ViewGroup, Long>? = null
+    private var appReturnSizedCapsule: ViewGroup? = null
     private var interludeHandoffPendingUntil: Long? = null
     private var nativeDrawableWidthOwner: ViewGroup? = null
     private var lastNativeDrawableWidth: Int? = null
@@ -135,6 +138,11 @@ internal class CapsuleRuntime(
             if (keepLayout) return@OnPreDrawListener true
         }
         val binding = labels
+        if (binding != null && keepNativeDuringAppReturn(binding)) {
+            if (binding.hasNativeTakeover) binding.finishNativeTakeover()
+            binding.enforceNativeVisibility()
+            return@OnPreDrawListener true
+        }
         if (binding?.hasNativeReturn == true) {
             protect("Native media return") {
                 if (!ownsNativeReturn(binding, continuing = true)) binding.restoreForPause()
@@ -164,6 +172,16 @@ internal class CapsuleRuntime(
         } else {
             restoreNativeDrawableWidth(labels?.target?.capsule)
             updateInterludeStatusBarSpace(compact = false)
+        }
+        val animatingBounds = binding?.takeIf { it.hasNativeBoundsAnimation }
+        if (animatingBounds !== boundsAnimationBinding) {
+            if (animatingBounds != null) {
+                trace("native/bounds", "WAITING_FOR_NATIVE_LAYOUT")
+            } else if (binding != null && binding === boundsAnimationBinding) {
+                protect("Capsule sizing after native layout") { binding.maintainNativeSizing() }
+                trace("native/bounds", "SETTLED")
+            }
+            boundsAnimationBinding = animatingBounds
         }
         // OEM refreshes can measure the old content width before we request its
         // replacement. Keep the last complete frame until that layout has run.
@@ -568,10 +586,18 @@ internal class CapsuleRuntime(
     }
 
     fun beginMediaCardScene(container: ViewGroup, name: String) {
-        if (Looper.myLooper() != main.looper || !settings.enabled || !viewportHookInstalled) return
+        if (Looper.myLooper() != main.looper || !settings.enabled) return
         val currentRoot = root ?: return
         val contract = plugin ?: return
         if (!contract.belongs(container, currentRoot)) return
+        if (appReturnScene?.first === container) appReturnScene = null
+        if (!isCos16Mode && name in APP_RETURN_SCENES) {
+            appReturnScene = container to (SystemClock.elapsedRealtime() + CARD_SCENE_MS)
+            appReturnSizedCapsule = null
+            trace("native/app-return", "$name BEGIN")
+            prepareAppReturnSizing(container)
+        }
+        if (!viewportHookInstalled) return
         if (labels?.target?.capsule?.parent === container) updateInterludeStatusBarSpace(compact = false)
         mediaCardScene = null
         if (name !in INTERLUDE_HANDOFF_SCENES) return
@@ -587,10 +613,29 @@ internal class CapsuleRuntime(
 
     fun endMediaCardScene(container: ViewGroup) {
         if (Looper.myLooper() != main.looper) return
+        if (appReturnScene?.first === container) {
+            appReturnScene = null
+            appReturnSizedCapsule = null
+            labels?.takeIf { it.target.capsule.parent === container }?.target?.capsule?.let {
+                trace("native/app-return/size", "END actual=${it.width}, measured=${it.measuredWidth}, minimum=${it.minimumWidth}")
+                it.postInvalidateOnAnimation()
+            }
+            trace("native/app-return", "END")
+        }
         val scene = mediaCardScene?.takeIf { it.container === container } ?: return
         scene.ended = true
         interludeHandoffPendingUntil = null
         if (labels?.hasInterludeViewport == true) trace("card/viewport", "${scene.name} END")
+    }
+
+    private fun keepNativeDuringAppReturn(binding: CapsuleLabels): Boolean {
+        val (container, expiresAt) = appReturnScene ?: return false
+        if (SystemClock.elapsedRealtime() >= expiresAt) {
+            appReturnScene = null
+            appReturnSizedCapsule = null
+            return false
+        }
+        return binding.target.capsule.parent === container
     }
 
     private fun currentMediaCardScene(binding: CapsuleLabels): MediaCardScene? {
@@ -628,7 +673,7 @@ internal class CapsuleRuntime(
         }
         val ready = capsule.isLaidOut && !capsule.isLayoutRequested && capsule.width > 0 && capsule.height > 0 &&
             capsule.width == capsule.measuredWidth && capsule.height == capsule.measuredHeight
-        val nativeAnimating = contract.isAnimatingWidth(capsule)
+        val nativeAnimating = binding.hasNativeBoundsAnimation || contract.isAnimatingWidth(capsule)
         if (nativeAnimating) binding.deferNativeTakeover()
         binding.prepareNativeTakeover(ready, nativeAnimating)
     }
@@ -744,7 +789,7 @@ internal class CapsuleRuntime(
         val binding = labels ?: return null
         val capsule = binding.target.capsule
         if (!settings.enabled || !settings.borderProgress || binding.nativeWhilePaused || binding.hasNativeTakeover ||
-            !capsule.isShown || drawable !== capsule.foreground) return null
+            !capsule.isShown || drawable !== capsule.foreground || keepNativeDuringAppReturn(binding)) return null
         val candidate = media ?: return null
         val watch = session ?: return null
         if (watch.token != candidate.token || plugin?.hasOwner(capsule, candidate.key) != true) return null
@@ -796,6 +841,7 @@ internal class CapsuleRuntime(
         val contract = plugin ?: return
         val active = capsule ?: return
         if (nativeDrawableWidthOwner !== active) return
+        if (labels?.takeIf { it.target.capsule === active }?.hasNativeBoundsAnimation == true) return
         if (contract.isAnimatingWidth(active)) return
         val full = active.measuredWidth.takeIf { it > 0 } ?: active.width
         if (full <= 0) return
@@ -853,6 +899,7 @@ internal class CapsuleRuntime(
         val candidate = media ?: return
         val capsule = binding.target.capsule
         if (capsule !== instance || session?.token != candidate.token || !contract.hasOwner(capsule, candidate.key)) return
+        val appReturning = keepNativeDuringAppReturn(binding)
         if (binding.nativeWhilePaused && !binding.hasNativeReturn) {
             binding.drawPausedRealtimeWave(canvas)
             return
@@ -865,7 +912,8 @@ internal class CapsuleRuntime(
                 centeredMedia[capsule] = candidate.key
             }
         }
-        val result = binding.draw(canvas, animatedWidth)
+        val result = binding.draw(canvas, animatedWidth, appReturning)
+        if (appReturning) trace("native/app-return/draw", result)
         binding.drawPausedRealtimeWave(canvas)
         currentMediaCardScene(binding)?.takeIf { result == "LYRICS_DRAWN" }?.let {
             val visibleWidth = minOf(binding.viewportWidth, animatedWidth ?: capsule.width)
@@ -975,7 +1023,7 @@ internal class CapsuleRuntime(
         val active = target.capsule
         val key = media?.takeUnless { it.token == destroyedToken }?.key ?: return null
         if (!active.isShown || active.width <= 0 || !contract.hasOwner(active, key)) return null
-        if (contract.isAnimatingWidth(active)) return null
+        if (binding.hasNativeBoundsAnimation || contract.isAnimatingWidth(active)) return null
         val animation = contract.animation ?: return null
         val view = animation.view(callback)
         // A frame callback may run between the OEM's measurements. Use only the existing binding.
@@ -1017,6 +1065,17 @@ internal class CapsuleRuntime(
         val refreshPending = main.hasCallbacks(refresh)
         if (refreshPending) main.removeCallbacks(refresh)
         protect("Capsule content") { refreshTarget(forceRender = refreshPending) }
+        if (container is ViewGroup) prepareAppReturnSizing(container)
+    }
+
+    private fun prepareAppReturnSizing(container: ViewGroup) {
+        val binding = labels ?: return
+        val capsule = binding.target.capsule
+        if (capsule.parent !== container || capsule === appReturnSizedCapsule ||
+            !keepNativeDuringAppReturn(binding) || !capsule.isLayoutRequested && binding.hasNativeBoundsAnimation) return
+        val width = binding.sizeForAppReturn() ?: return
+        appReturnSizedCapsule = capsule
+        trace("native/app-return/size", "PREPARE target=$width, measured=${capsule.measuredWidth}")
     }
 
     private fun loadPreferences() {
@@ -1254,6 +1313,7 @@ internal class CapsuleRuntime(
         if (newBinding) {
             clearLabels()
             labels = CapsuleLabels(target, modulePackage, isCos16 = isCos16Mode) { diagnostics.failure("Japanese lyric font", it) }
+                .also { binding -> binding.keepNativeAppReturn = { keepNativeDuringAppReturn(binding) } }
             nativeBorderProgress = CapsuleBorderProgress(target.capsule)
             Log.i(TAG, "Verified native media capsule label slots")
             fun node(view: View) = "${view.javaClass.name}(${view.width}x${view.height},shown=${view.isShown})"
@@ -1437,7 +1497,8 @@ internal class CapsuleRuntime(
                 session?.tintArtwork?.bitmap == null,
             pauseTrackInfoScroll = settings.pauseTrackInfoScroll && session?.isPaused == true,
             animateNativeTakeover = !isCos16Mode && binding.target.capsule.isShown &&
-                binding.target.capsule.width > 0 && plugin?.supportsInterludeViewport(binding.target.capsule) == true)
+                binding.target.capsule.width > 0 && !keepNativeDuringAppReturn(binding) &&
+                plugin?.supportsInterludeViewport(binding.target.capsule) == true)
         updateRealtimeMediaWave()
         if (!binding.shouldReserveCompactStatusBarSpace) updateInterludeStatusBarSpace(compact = false)
         updatePauseOwner(binding)
@@ -1507,6 +1568,7 @@ internal class CapsuleRuntime(
         lastTintDrawResult = null
         val binding = labels
         labels = null
+        boundsAnimationBinding = null
         realtimeMediaWave?.update(packageName = null, enabled = false, playing = false, visible = false)
         if (binding != null) {
             binding.close()
@@ -1956,6 +2018,7 @@ internal class CapsuleRuntime(
         /** How long a new track may wait for timed lyrics before the capsule goes back to the system. */
         const val NO_LYRICS_NATIVE_DELAY_MS = 4_000L
         const val CARD_SCENE_MS = 2_000L
+        val APP_RETURN_SCENES = setOf("APP_TO_CAPSULE_WITH_NONE", "APP_TO_CAPSULE")
         val INTERLUDE_HANDOFF_SCENES = setOf(
             "CAPSULE_TO_CARD", "CARD_TO_CAPSULE", "CARD_TO_CAPSULE_BY_INTERRUPT",
             "SINGLE_CAPSULE_TO_APP", "APP_TO_CAPSULE_WITH_NONE", "APP_TO_CAPSULE", "CAPSULE_DISAPPEAR",

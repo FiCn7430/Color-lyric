@@ -278,15 +278,14 @@ internal object NativeContract {
             capsule.method("onMeasure", Void.TYPE, Int::class.javaPrimitiveType!!, Int::class.javaPrimitiveType!!)
         }
         val contentChanged = optional("early content update", optionalMissing) {
-            try {
-                container.method("h", Void.TYPE,
-                    loader.requiredClass("com.oplus.systemui.plugins.seedling.capsule.ui.model.f"),
-                    Boolean::class.javaPrimitiveType!!)
-            } catch (_: Mismatch) {
-                container.method("i", Void.TYPE,
-                    loader.requiredClass("g4.f"),
-                    Boolean::class.javaPrimitiveType!!)
-            }
+            sequenceOf("h" to "com.oplus.systemui.plugins.seedling.capsule.ui.model.f",
+                "h" to "com.oplus.systemui.plugins.r8.ck", "i" to "g4.f").mapNotNull { (name, model) ->
+                try {
+                    container.method(name, Void.TYPE, loader.requiredClass(model), Boolean::class.javaPrimitiveType!!)
+                } catch (_: Mismatch) {
+                    null
+                }
+            }.firstOrNull() ?: throw Mismatch("capsule content update callback")
         }
         private val animatedWidth = optional("native animation width", optionalMissing) {
             capsule.method("getWidthChanging", Boolean::class.javaPrimitiveType!!) to
@@ -315,11 +314,24 @@ internal object NativeContract {
 
         class MediaCardScene(loader: ClassLoader, container: Class<*>) {
             private val base = "com.oplus.systemui.plugins.seedling"
-            private val controller = loader.requiredClass("$base.capsule.h")
             private val sceneType = loader.requiredClass("$base.animatorscenes.AnimatorSceneType")
-            private val resolveContainer = controller.method("l", container)
-            val begin = controller.method("v", Void.TYPE, sceneType)
-            val end = controller.method("u", Void.TYPE, Boolean::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!)
+            private class Callbacks(controller: Class<*>, container: Class<*>, sceneType: Class<*>) {
+                val resolveContainer = controller.method("l", container)
+                val begin = controller.method("v", Void.TYPE, sceneType)
+                val end = controller.method("u", Void.TYPE,
+                    Boolean::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!)
+            }
+            // The updated plugin relocates this controller; verify all three signatures together.
+            private val callbacks = sequenceOf("$base.capsule.h", "com.oplus.systemui.plugins.r8.kk")
+                .mapNotNull { name ->
+                    try {
+                        Callbacks(loader.requiredClass(name), container, sceneType)
+                    } catch (_: Mismatch) {
+                        null
+                    }
+                }.firstOrNull() ?: throw Mismatch("media scene controller callbacks")
+            val begin = callbacks.begin
+            val end = callbacks.end
 
             init {
                 val recognized = sceneType.enumConstants.orEmpty().mapNotNull { (it as? Enum<*>)?.name }
@@ -328,7 +340,7 @@ internal object NativeContract {
                 }
             }
 
-            fun container(instance: Any): ViewGroup? = resolveContainer.invoke(instance) as? ViewGroup
+            fun container(instance: Any): ViewGroup? = callbacks.resolveContainer.invoke(instance) as? ViewGroup
         }
 
         class StatusBarSpace(loader: ClassLoader) {

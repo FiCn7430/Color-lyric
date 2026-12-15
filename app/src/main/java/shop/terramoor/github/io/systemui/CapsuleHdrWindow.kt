@@ -51,10 +51,9 @@ internal class CapsuleHdrWindow(private val capsule: View) : View.OnAttachStateC
         }
     }
 
-    fun highlightRatio(): Float {
-        val headroom = windowHeadroom()
-        return capsule.display?.hdrSdrRatio?.takeIf { it.isFinite() }?.coerceIn(1f, headroom) ?: 1f
-    }
+    // Encode the requested extended-range content once the HDR window is active.
+    // The display ratio reports current output, so using it here can leave the input entirely SDR.
+    fun highlightRatio(): Float = windowHeadroom()
 
     fun windowHeadroom(): Float {
         val current = lease ?: return 1f

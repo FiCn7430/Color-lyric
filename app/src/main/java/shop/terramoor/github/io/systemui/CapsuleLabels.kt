@@ -159,6 +159,7 @@ internal class CapsuleLabels(
         } else if (reversingReturn) {
             takeoverProgress = 1f
         }
+        if (keepNativeAppReturn() && line != null) replaceNativeText = true
         val showingTrackInfo = line?.isTrackInfo == true && capsule.isShown
         val trackInfoVisibilityChanged = trackInfoShown != showingTrackInfo
         trackInfoShown = showingTrackInfo
@@ -335,9 +336,25 @@ internal class CapsuleLabels(
     val hasPendingContentLayout: Boolean
         get() = isCos16 && !hasNativeReturn && !hasNativeTakeover && contentWidth.isLayoutPending
 
+    // ColorOS 17 can animate the View bounds while leaving its drawable-width flag off.
+    var keepNativeAppReturn: () -> Boolean = { false }
+    val hasNativeBoundsAnimation: Boolean
+        get() = !isCos16 && capsule.isLaidOut && capsule.width > 0 && capsule.width < capsule.measuredWidth
+
     fun maintainNativeSizing() {
         val settings = displaySettings ?: return
+        if (keepNativeAppReturn() || hasNativeBoundsAnimation) return
         if ((hasNativeReturn || hasNativeTakeover) && takeoverWidth == null) return
+        applyNativeSizing(settings)
+    }
+
+    fun sizeForAppReturn(): Int? {
+        val settings = displaySettings ?: return null
+        if (nativeWhilePaused || hasNativeReturn || !hasCustomContent) return null
+        return applyNativeSizing(settings)
+    }
+
+    private fun applyNativeSizing(settings: CapsuleSettings): Int {
         // Keep the verified slot measured across gaps and card transitions. A single invisible
         // child lets the native container measure its own width, including reserved icon space.
         val normalWidth = capsuleWidthPixels(settings[CapsuleTuning.ISLAND_WIDTH], density)
@@ -345,6 +362,7 @@ internal class CapsuleLabels(
         if (isCos16) contentWidth.apply(takeoverWidth ?: normalWidth)
         setFillerWidth((capsuleWidthPixels(CapsuleTuning.ISLAND_WIDTH.range.last / 2, density) *
             takeoverFillerFraction).roundToInt())
+        return capsule.minimumWidth
     }
 
     fun prepareViewport(now: Long, canCompact: Boolean, resumeInterlude: Boolean = false,
@@ -421,7 +439,7 @@ internal class CapsuleLabels(
 
     private fun lyricHdrRatio(): Float = minOf(requestedLyricHdrRatio, hdrWindow.highlightRatio())
 
-    fun draw(canvas: Canvas, animatedWidth: Int?): String {
+    fun draw(canvas: Canvas, animatedWidth: Int?, appReturning: Boolean = false): String {
         if (!capsule.isShown) return "CAPSULE_HIDDEN"
         val contentAlpha = (((takeoverProgress - 0.12f) / 0.88f).coerceIn(0f, 1f) * 255).roundToInt()
         if (contentAlpha == 0) return "NATIVE_TAKEOVER"
@@ -432,17 +450,23 @@ internal class CapsuleLabels(
         val artworkLayers = backgrounds.sample(now)
         val inkLayers = inks.sample(now)
         if (displayLine == null && artworkLayers.keys.none { it != null } && realtimeWaveLevels == null) return "NO_LYRIC_OR_ARTWORK"
-        val width = capsule.width
+        val frameWidth = capsule.width
         val height = capsule.height.toFloat()
-        if (width <= 0 || height <= 0) return "EMPTY_DRAWING_AREA"
+        if (frameWidth <= 0 || height <= 0) return "EMPTY_DRAWING_AREA"
+        // App return animates the outer bounds while the media page keeps its final measured width.
+        // Center the stable lyric layout behind those bounds so the reveal grows on both sides.
+        val width = if (appReturning && capsule.measuredWidth > 0) capsule.measuredWidth else frameWidth
+        val contentLeft = (frameWidth - width) / 2f
         // During a media card handoff the outline still supplies the interlude viewport.
         // The native animated clip can narrow it further without moving the lyric slots.
-        val inset = viewport.inset
-        val drawingWidth = animatedWidth ?: (width - 2 * inset)
+        val inset = if (appReturning) 0 else viewport.inset
+        val drawingWidth = if (appReturning) frameWidth else animatedWidth ?: (width - 2 * inset)
         // Clip to the OEM drawable bounds without using the clip to resize the artwork or lyrics.
-        val shapeLeft = if (animatedWidth != null) nativeCapsuleClipLeft(capsule.measuredWidth, drawingWidth) else inset
+        val shapeLeft = if (animatedWidth != null && !appReturning) {
+            nativeCapsuleClipLeft(capsule.measuredWidth, drawingWidth)
+        } else inset
         area.set(shapeLeft.toFloat(), 0f, (shapeLeft + drawingWidth).toFloat(), height)
-        artworkArea.set(0f, 0f, width.toFloat(), height)
+        artworkArea.set(contentLeft, 0f, contentLeft + width, height)
         clip.rewind()
         val smoothClip = nativeClip.add(clip, area, capsule.background as? GradientDrawable)
         if (!smoothClip) {
@@ -477,14 +501,16 @@ internal class CapsuleLabels(
                 resolveCamera(line.countdown != null || line.priorCountdown != null || settings.cameraWordAvoidance)
             }
             val iconStart = layoutLeft(target.artwork, 0f)
-            val waveformLeft = waveformLeftForLyrics(width.toFloat(), lens,
+            val layoutLens = lens?.copy(x = lens.x - contentLeft)
+            val waveformLeft = waveformLeftForLyrics(width.toFloat(), layoutLens,
                 useDrawnBounds = isCos16 && settings.showWaveform && inset == 0 && animatedWidth == null &&
                     !hasNativeTakeover && !hasNativeReturn)
-            val left = capsuleLyricsLeft(iconStart + target.artwork.width, density, settings) + inset
-            val right = capsuleLyricsRight(width.toFloat(), waveformLeft, density, settings) - inset
+            val left = contentLeft + capsuleLyricsLeft(iconStart + target.artwork.width, density, settings) + inset
+            val right = contentLeft + capsuleLyricsRight(width.toFloat(), waveformLeft, density, settings) - inset
             val timing = clock
             val position = if (line.isTrackInfo) now else viewportPosition ?: timing?.position(now) ?: line.startMs
-            val settled = !hasNativeTakeover && !hasNativeReturn && animatedWidth == null && abs(width - capsule.measuredWidth) <= 1
+            val settled = !appReturning && !hasNativeTakeover && !hasNativeReturn &&
+                animatedWidth == null && abs(width - capsule.measuredWidth) <= 1
             fun drawLyrics(color: LyricInk): Long? {
                 if (ink != color) {
                     ink = color
