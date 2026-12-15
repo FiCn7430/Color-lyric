@@ -12,6 +12,7 @@ import android.media.audiofx.Visualizer
 import android.os.Handler
 import android.os.PowerManager
 import android.os.SystemClock
+import android.util.Log
 import android.view.Choreographer
 import shop.terramoor.github.io.diagnostics.DiagnosticLog
 import kotlin.math.ceil
@@ -24,7 +25,8 @@ internal class CapsuleRealtimeMediaWave(
     private val onLevels: (FloatArray?) -> Unit,
     private val diagnostics: DiagnosticLog,
 ) : AutoCloseable {
-    private val appContext = context.applicationContext
+    // An OEM plugin context can return null for applicationContext.
+    private val appContext = context.applicationContext ?: context
     private val audio = appContext.getSystemService(AudioManager::class.java)
     private val power = appContext.getSystemService(PowerManager::class.java)
     private val keyguard = appContext.getSystemService(KeyguardManager::class.java)
@@ -53,6 +55,7 @@ internal class CapsuleRealtimeMediaWave(
     private var previousAnimationFrame = 0L
     private var animationPosted = false
     private var pendingDelivery: Runnable? = null
+    private var reportedCaptureFrame = false
 
     private val animationFrame = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
@@ -225,6 +228,7 @@ internal class CapsuleRealtimeMediaWave(
             captureSize = size
             visualizerSession = id
             lastFrameAt = SystemClock.elapsedRealtime()
+            reportedCaptureFrame = false
             main.removeCallbacks(watchdog)
             main.postDelayed(watchdog, WATCHDOG_INTERVAL_MS)
         } catch (failure: RuntimeException) {
@@ -236,6 +240,10 @@ internal class CapsuleRealtimeMediaWave(
     }
 
     private fun publish(raw: FloatArray) {
+        if (!reportedCaptureFrame && raw.any { it > 0f }) {
+            reportedCaptureFrame = true
+            Log.i(TAG, "Realtime media waveform received a nonzero FFT frame")
+        }
         lastFrameAt = SystemClock.elapsedRealtime()
         pendingDelivery = null
         targetLevels = raw

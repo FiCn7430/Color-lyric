@@ -295,17 +295,22 @@ internal class CapsuleRuntime(
             realtimeMediaWave?.update(null, false, false, false)
             return
         }
-        val context = binding?.target?.capsule?.context ?: root?.context ?: hostView?.context
+        val context = resolveAppContext() ?: hostView?.context ?: binding?.target?.capsule?.context
         if (context == null) {
             realtimeMediaWave?.update(null, false, false, false)
             return
         }
-        val wave = realtimeMediaWave ?: CapsuleRealtimeMediaWave(context, main, { levels ->
-            labels?.updateRealtimeWave(levels)
-        }, diagnostics).also { realtimeMediaWave = it }
         val visible = binding?.target?.capsule?.isShown == true && !binding.hasNativeReturn &&
             !binding.hasNativeTakeover && !binding.nativeWhilePaused
-        wave.update(controller?.packageName, active, session?.isPlaying == true, visible)
+        try {
+            val wave = realtimeMediaWave ?: CapsuleRealtimeMediaWave(context, main, { levels ->
+                labels?.updateRealtimeWave(levels)
+            }, diagnostics).also { realtimeMediaWave = it }
+            wave.update(controller?.packageName, active, session?.isPlaying == true, visible)
+        } catch (failure: Throwable) {
+            if (!isExpectedFailure(failure)) throw failure
+            report("Realtime media waveform", failure)
+        }
     }
 
     fun bindAodMediaViews(
@@ -1018,7 +1023,8 @@ internal class CapsuleRuntime(
     fun stabilizeMediaContentFrame(callback: Any): (() -> Unit)? {
         val contract = plugin ?: return null
         val binding = labels ?: return null
-        if (binding.nativeWhilePaused) return null
+        if (binding.nativeWhilePaused || binding.hasNativeReturn || binding.hasNativeTakeover ||
+            keepNativeDuringAppReturn(binding)) return null
         val target = binding.target
         val active = target.capsule
         val key = media?.takeUnless { it.token == destroyedToken }?.key ?: return null
@@ -1028,7 +1034,9 @@ internal class CapsuleRuntime(
         val view = animation.view(callback)
         // A frame callback may run between the OEM's measurements. Use only the existing binding.
         if (!target.isContentPage(view)) return null
-        return animation.stabilize(callback, view)
+        return animation.stabilize(callback, view)?.also {
+            trace("content/width", "KEPT_MEDIA_WIDTH=${active.width}")
+        }
     }
 
     fun retainPausedCapsule(callback: Any): Boolean {

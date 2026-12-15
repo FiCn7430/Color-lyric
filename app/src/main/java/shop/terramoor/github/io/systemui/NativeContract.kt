@@ -362,19 +362,27 @@ internal object NativeContract {
         }
 
         class Animation(loader: ClassLoader) {
-            private val page = loader.requiredClass("com.oplus.systemui.plugins.shared.template.page.entity.f")
-            private val frame = loader.requiredClass("com.oplus.systemui.plugins.shared.template.page.entity.e")
-            val contentFrame = frame.method("doFrame", Void.TYPE, Long::class.javaPrimitiveType!!)
-            private val framePage = frame.field("b", page)
-            private val frameOldWidth = frame.field("c", Int::class.javaPrimitiveType!!)
-            private val pageView = page.field("k", ViewGroup::class.java)
-            private val pageMaxWidth = page.field("q", Int::class.javaPrimitiveType!!)
+            private class Callback(page: Class<*>, frame: Class<*>, pageField: String, widthField: String) {
+                val method = frame.method("doFrame", Void.TYPE, Long::class.javaPrimitiveType!!)
+                val pageRef = frame.field(pageField, page)
+                val oldWidth = frame.field(widthField, Int::class.javaPrimitiveType!!)
+                val pageView = page.field("k", ViewGroup::class.java)
+                val maxWidth = page.field("q", Int::class.javaPrimitiveType!!)
+            }
 
-            fun view(callback: Any): ViewGroup = pageView.get(framePage.get(callback)) as ViewGroup
+            private val callback = try {
+                Callback(loader.requiredClass("$PAGE_PACKAGE.f"), loader.requiredClass("$PAGE_PACKAGE.e"), "b", "c")
+            } catch (_: Mismatch) {
+                Callback(loader.requiredClass("$PAGE_PACKAGE.a"),
+                    loader.requiredClass("com.oplus.systemui.plugins.r8.hl"), "c", "d")
+            }
+            val contentFrame = callback.method
 
-            fun stabilize(callback: Any, view: ViewGroup): (() -> Unit)? {
-                val oldWidth = frameOldWidth.getInt(callback)
-                val maxWidth = pageMaxWidth.getInt(framePage.get(callback))
+            fun view(frame: Any): ViewGroup = callback.pageView.get(callback.pageRef.get(frame)) as ViewGroup
+
+            fun stabilize(frame: Any, view: ViewGroup): (() -> Unit)? {
+                val oldWidth = callback.oldWidth.getInt(frame)
+                val maxWidth = callback.maxWidth.getInt(callback.pageRef.get(frame))
                 if (oldWidth <= 0 || maxWidth <= 0) return null
                 // A content update measures the template before creating its horizontal icon animator.
                 // Use the new natural width on both sides of that comparison. Inner animations still run.
@@ -382,8 +390,12 @@ internal object NativeContract {
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
                 val width = view.measuredWidth
                 if (width <= 0 || oldWidth == width) return null
-                frameOldWidth.setInt(callback, width)
-                return { frameOldWidth.setInt(callback, oldWidth) }
+                callback.oldWidth.setInt(frame, width)
+                return { callback.oldWidth.setInt(frame, oldWidth) }
+            }
+
+            private companion object {
+                const val PAGE_PACKAGE = "com.oplus.systemui.plugins.shared.template.page.entity"
             }
         }
 
