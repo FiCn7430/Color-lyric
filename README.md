@@ -26,6 +26,16 @@
 
 顺带一提，本模块使用网络取词，词幕取词时，自身也可作为 Lyricinfo 歌词提供者，可为其他读取 Lyricinfo 字段的模块提供歌词
 
+## 协助进行模块开发
+
+模块欢迎无编程基础用户进行功能优化与新功能PR
+
+如果你是无基础用户，请下载 Workbuddy（也可以是豆包工作），选择 hy 以外的大模型，将以下提示词发给他，即可进行开发：
+
+```
+我不会编程，请克隆 https://github.com/Luckyumimi/Color-lyric.git，打开并按仓库里的 .agents/skills/color-lyric-bugfix/SKILL.md 和相关引用操作，需要真机时逐步教我打开 USB 调试、连接和授权，你负责定位、修改、构建并尽量复测这个故障：[填一句你遇到的问题]。
+```
+
 ## 模块结构
 
 主源码位于 `app/src/main/java/shop/terramoor/github/io/`。

@@ -46,6 +46,8 @@ Use four-space Kotlin indentation, `PascalCase` types, `camelCase` members, and 
 
 ## Maintenance
 
+For bug reports from users without development experience, use [.agents/skills/color-lyric-bugfix/SKILL.md](.agents/skills/color-lyric-bugfix/SKILL.md) for onboarding, device diagnostics, and verification.
+
 Read `HANDOFF.md` if present. Fix reproducible bugs with targeted changes. Preserve OEM transitions, live settings, backups, and native restoration. Compare firmware, plugin contracts, and media ownership for device-specific reports. Use signed `io.github.luckyumimi.terramoor` on the maintainer's unlocked phone. Ask for an unlock if it locks. Do not capture screenshots from the maintainer's phone, including over ADB. Use an emulator or dedicated test device, and save verification screenshots under the local `captures/<version>/` directory, for example `captures/1.7.0/`. Choose local checks or CI per change and reuse matching evidence.
 
 ## Changes and Releases
