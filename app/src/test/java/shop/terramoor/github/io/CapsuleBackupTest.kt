@@ -146,7 +146,8 @@ class CapsuleBackupTest {
         assertFalse(fresh.swapTranslation)
         assertTrue(fresh.wordLyrics)
         assertTrue(fresh.lyricBold)
-        assertFalse(fresh.japaneseLyricFont)
+        assertTrue(fresh.japaneseLyricFont)
+        assertTrue(fresh.pauseTrackInfoScroll)
         assertFalse(fresh.cameraWordAvoidance)
         assertTrue(fresh.introDots)
         assertEquals(MissingTranslationMode.SINGLE_LINE, fresh.missingTranslationMode)
@@ -160,6 +161,47 @@ class CapsuleBackupTest {
         assertTrue(fresh.lyricTintEnabled)
         assertEquals(LyricTintMode.GRADIENT, fresh.lyricTintMode)
         assertEquals(100, fresh[CapsuleTuning.TINT_STRENGTH])
+    }
+
+    @Test fun simplifiedDisplayUsesDefaultsWhileBackupRestoresAdvancedChoices() {
+        val saved = CapsuleSettings(
+            swapTranslation = true,
+            wordLift = false,
+            japaneseLyricFont = false,
+            cameraWordAvoidance = true,
+            introDots = false,
+            cameraFade = false,
+            motion = LineMotion.FADE,
+            noLyricsMode = NoLyricsMode.NATIVE,
+            pauseBehavior = PauseBehavior.RESTORE_NATIVE,
+            pauseTrackInfoScroll = false,
+            showCover = false,
+        ).withTuning(mapOf(CapsuleTuning.BLUR to 9, CapsuleTuning.ARTWORK_DIM to 35, CapsuleTuning.ISLAND_WIDTH to 184))
+        val snapshot = CapsuleBackup.decode(CapsuleBackup.encode(saved).byteInputStream())
+        val simple = snapshot.effectiveForDisplay()
+        assertFalse(simple.swapTranslation)
+        assertTrue(simple.wordLift)
+        assertTrue(simple.japaneseLyricFont)
+        assertFalse(simple.cameraWordAvoidance)
+        assertTrue(simple.introDots)
+        assertTrue(simple.cameraFade)
+        assertEquals(LineMotion.UP, simple.motion)
+        assertEquals(NoLyricsMode.TRACK, simple.noLyricsMode)
+        assertEquals(PauseBehavior.KEEP_CURRENT, simple.pauseBehavior)
+        assertTrue(simple.pauseTrackInfoScroll)
+        assertEquals(5, simple[CapsuleTuning.BLUR])
+        assertEquals(0, simple[CapsuleTuning.ARTWORK_DIM])
+        assertEquals(184, simple[CapsuleTuning.ISLAND_WIDTH])
+        assertFalse(simple.showCover)
+
+        val advanced = saved.copy(advancedSettings = true)
+        val restored = CapsuleBackup.decode(CapsuleBackup.encode(advanced).byteInputStream())
+        assertTrue(restored.advancedSettings)
+        assertEquals(snapshot.copy(advancedSettings = true), restored.effectiveForDisplay())
+
+        val old = JSONObject(CapsuleBackup.encode(advanced))
+        old.getJSONObject("settings").remove(CapsuleSettings.ADVANCED_SETTINGS)
+        assertEquals(snapshot, CapsuleBackup.decode(old.toString().byteInputStream()))
     }
 
     @Test fun v5TranslationFlagMigratesWithLegacySliderKeys() {
@@ -358,7 +400,9 @@ class CapsuleBackupTest {
         val v9 = JSONObject(encoded).put("version", 9)
         v9.remove("app_preferences")
         val old = CapsuleBackup.decodeSnapshot(v9.toString().byteInputStream())
-        assertEquals(CapsuleBackup.Snapshot(settings.copy(wordLyrics = false, introDots = false), null), old)
+        assertEquals(CapsuleBackup.Snapshot(settings.copy(
+            wordLyrics = false, introDots = false, japaneseLyricFont = false,
+        ), null), old)
     }
 
     @Test fun v8TintModesMigrateToAnExplicitSwitchWithoutChangingStrength() {

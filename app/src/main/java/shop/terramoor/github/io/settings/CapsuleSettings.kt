@@ -67,7 +67,7 @@ internal data class CapsuleSettings(
     val wordLyrics: Boolean = true,
     val wordLift: Boolean = true,
     val lyricBold: Boolean = true,
-    val japaneseLyricFont: Boolean = false,
+    val japaneseLyricFont: Boolean = true,
     val customLyricFontId: String? = null,
     val cameraWordAvoidance: Boolean = false,
     val introDots: Boolean = true,
@@ -98,15 +98,31 @@ internal data class CapsuleSettings(
     val motion: LineMotion = LineMotion.UP,
     val noLyricsMode: NoLyricsMode = DEFAULT_NO_LYRICS_MODE,
     val pauseBehavior: PauseBehavior = PauseBehavior.KEEP_CURRENT,
-    val pauseTrackInfoScroll: Boolean = false,
+    val pauseTrackInfoScroll: Boolean = true,
     val cos16AodLyrics: Boolean = true,
     val cos16AodUnlockWhitelist: Boolean = true,
+    val advancedSettings: Boolean = false,
     private val tuning: Map<CapsuleTuning, Int> = emptyMap(),
 ) {
 
     fun withTuning(values: Map<CapsuleTuning, Int>): CapsuleSettings = copy(tuning = tuning + values)
 
     operator fun get(option: CapsuleTuning): Int = tuning[option] ?: option.default
+
+    // Apply simplified-mode defaults for rendering without changing saved advanced preferences.
+    fun effectiveForDisplay(): CapsuleSettings = if (advancedSettings) this else copy(
+        swapTranslation = defaults.swapTranslation,
+        wordLift = defaults.wordLift,
+        japaneseLyricFont = defaults.japaneseLyricFont,
+        cameraWordAvoidance = defaults.cameraWordAvoidance,
+        introDots = defaults.introDots,
+        cameraFade = defaults.cameraFade,
+        motion = defaults.motion,
+        noLyricsMode = defaults.noLyricsMode,
+        pauseBehavior = defaults.pauseBehavior,
+        pauseTrackInfoScroll = defaults.pauseTrackInfoScroll,
+        tuning = tuning - CapsuleTuning.BLUR - CapsuleTuning.ARTWORK_DIM,
+    )
 
     fun effectiveFirstRowSize(missingTranslationSingleLine: Boolean): Int =
         (get(CapsuleTuning.FIRST_ROW_SIZE) + if (missingTranslationSingleLine && fallbackSingleLineExpand) 2 else 0)
@@ -171,6 +187,7 @@ internal data class CapsuleSettings(
         const val NO_LYRICS = "no_lyrics_mode"
         const val PAUSE_BEHAVIOR = "pause_behavior"
         const val PAUSE_TRACK_INFO_SCROLL = "pause_track_info_scroll"
+        const val ADVANCED_SETTINGS = "advanced_settings"
         const val COS16_AOD_LYRICS = "cos16_aod_lyrics"
         const val COS16_AOD_UNLOCK_WHITELIST = "cos16_aod_unlock_whitelist"
         private val DEFAULT_NO_LYRICS_MODE = NoLyricsMode.TRACK
@@ -221,6 +238,7 @@ internal data class CapsuleSettings(
                 noLyricsMode = prefs.enumValue(NO_LYRICS, defaults.noLyricsMode),
                 pauseBehavior = prefs.enumValue(PAUSE_BEHAVIOR, defaults.pauseBehavior),
                 pauseTrackInfoScroll = prefs.getBoolean(PAUSE_TRACK_INFO_SCROLL, defaults.pauseTrackInfoScroll),
+                advancedSettings = prefs.getBoolean(ADVANCED_SETTINGS, defaults.advancedSettings),
                 cos16AodLyrics = prefs.getBoolean(COS16_AOD_LYRICS, defaults.cos16AodLyrics),
                 cos16AodUnlockWhitelist = prefs.getBoolean(COS16_AOD_UNLOCK_WHITELIST, defaults.cos16AodUnlockWhitelist),
                 tuning = CapsuleTuning.entries.associateWith { option ->

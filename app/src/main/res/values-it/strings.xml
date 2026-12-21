@@ -374,4 +374,5 @@
     <string name="upgrade_provider_message">Se %1$s era attivo prima dell’aggiornamento, disattiva il modulo in LSPosed → Moduli e riavvia il telefono.</string>
     <string name="upgrade_provider_hold">Tieni premuto per confermare</string>
     <string name="lyrics_cache_count_and_space">%1$s · %2$.2f MB utilizzati</string>
+    <string name="about_advanced_settings">Impostazioni avanzate</string>
 </resources>

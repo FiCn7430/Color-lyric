@@ -26,8 +26,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.basic.BasicComponent
-import io.github.suqi8.coui.kmp.basic.CardListGroup
-import io.github.suqi8.coui.kmp.basic.CardListGroupScope
 import io.github.suqi8.coui.kmp.basic.ExpandableGroupContent
 import io.github.suqi8.coui.kmp.basic.ExpandableGroupHeader
 import io.github.suqi8.coui.kmp.basic.Icon
@@ -149,6 +147,7 @@ internal fun TuningCategoryPage(
 ) {
     val haptic = rememberCouiHaptic()
     val settings = state.settings
+    val advancedSettings = settings.advancedSettings
     val ready = state.connection == Connection.READY
     DisposableEffect(app, pageVisible) {
         onDispose { if (pageVisible) app.finishTuning() }
@@ -244,7 +243,7 @@ internal fun TuningCategoryPage(
                         settings.secondRowContent == SecondRowContent.TRANSLATION ||
                             settings.secondRowContent == SecondRowContent.PRONUNCIATION,
                     ) {
-                        if (settings.secondRowContent == SecondRowContent.TRANSLATION) {
+                        if (advancedSettings && settings.secondRowContent == SecondRowContent.TRANSLATION) {
                             item(R.string.swap_translation) {
                                 TactileSwitchPreference(
                                     checked = settings.swapTranslation,
@@ -292,19 +291,21 @@ internal fun TuningCategoryPage(
                 }
                 item(R.string.tune_text_details) {
                     ExpandablePreferenceRows(R.string.tune_text_details) {
-                        item(R.string.lyric_japanese_font) {
-                            TactileSwitchPreference(
-                                checked = settings.japaneseLyricFont,
-                                onCheckedChange = { app.set(CapsuleSettings.JAPANESE_LYRIC_FONT, it) },
-                                title = stringResource(R.string.lyric_japanese_font),
-                                enabled = ready && !customFontBusy,
-                                onLongClick = manageCustomFont,
-                            )
+                        if (advancedSettings) {
+                            item(R.string.lyric_japanese_font) {
+                                TactileSwitchPreference(
+                                    checked = settings.japaneseLyricFont,
+                                    onCheckedChange = { app.set(CapsuleSettings.JAPANESE_LYRIC_FONT, it) },
+                                    title = stringResource(R.string.lyric_japanese_font),
+                                    enabled = ready && !customFontBusy,
+                                    onLongClick = manageCustomFont,
+                                )
+                            }
                         }
                         item(R.string.custom_lyric_font) {
                             BasicComponent(
                                 title = stringResource(R.string.custom_lyric_font),
-                                summary = if (settings.japaneseLyricFont && settings.customLyricFontId != null) {
+                                summary = if ((!advancedSettings || settings.japaneseLyricFont) && settings.customLyricFontId != null) {
                                     stringResource(R.string.custom_lyric_font_active)
                                 } else null,
                                 enabled = ready && !customFontBusy,
@@ -350,7 +351,7 @@ internal fun TuningCategoryPage(
                             enabled = ready,
                         )
                     }
-                    animatedPreferenceRows("artworkOptions", settings.artwork) {
+                    animatedPreferenceRows("artworkOptions", settings.artwork && advancedSettings) {
                         item(R.string.tune_blur) {
                             slider(CapsuleTuning.BLUR, R.string.tune_blur, R.string.value_number, ready)
                         }
@@ -364,7 +365,7 @@ internal fun TuningCategoryPage(
                         TactileSwitchPreference(
                             checked = settings.lyricTintEnabled,
                             onCheckedChange = { app.set(CapsuleSettings.LYRIC_TINT_ENABLED, it) },
-                            title = stringResource(R.string.lyric_tint_enabled),
+                            title = stringResource(R.string.section_lyric_tint),
                             enabled = ready,
                         )
                     }
@@ -418,16 +419,14 @@ internal fun TuningCategoryPage(
                             enabled = ready,
                         )
                     }
-                    item("realtimeMediaWave") {
-                        ExpandableGroupContent(expanded = settings.showWaveform) {
-                            TactileSwitchPreference(
-                                checked = settings.realtimeMediaWave,
-                                onCheckedChange = { app.set(CapsuleSettings.REALTIME_MEDIA_WAVE, it) },
-                                title = stringResource(R.string.realtime_media_wave),
-                                summary = stringResource(R.string.realtime_media_wave_summary),
-                                enabled = ready,
-                            )
-                        }
+                    expandableRow("realtimeMediaWave", settings.showWaveform, showDivider = true) {
+                        TactileSwitchPreference(
+                            checked = settings.realtimeMediaWave,
+                            onCheckedChange = { app.set(CapsuleSettings.REALTIME_MEDIA_WAVE, it) },
+                            title = stringResource(R.string.realtime_media_wave),
+                            summary = stringResource(R.string.realtime_media_wave_summary),
+                            enabled = ready,
+                        )
                     }
                 }
                 SettingsPreferenceGroup(null) {
@@ -440,25 +439,29 @@ internal fun TuningCategoryPage(
                             enabled = ready,
                         )
                     }
-                    item {
-                        TactileSwitchPreference(
-                            checked = settings.cameraWordAvoidance,
-                            onCheckedChange = { app.set(CapsuleSettings.CAMERA_WORD_AVOIDANCE, it) },
-                            title = stringResource(R.string.lyric_camera_word_avoidance),
-                            enabled = ready && !settings.trueFullScreen,
-                        )
+                    if (advancedSettings) {
+                        item {
+                            TactileSwitchPreference(
+                                checked = settings.cameraWordAvoidance,
+                                onCheckedChange = { app.set(CapsuleSettings.CAMERA_WORD_AVOIDANCE, it) },
+                                title = stringResource(R.string.lyric_camera_word_avoidance),
+                                enabled = ready && !settings.trueFullScreen,
+                            )
+                        }
                     }
                     item(R.string.tune_camera_clearance) {
                         slider(CapsuleTuning.CAMERA_CLEARANCE, R.string.tune_camera_clearance,
                             R.string.value_dp, ready && !settings.trueFullScreen)
                     }
-                    item {
-                        TactileSwitchPreference(
-                            title = stringResource(R.string.tuning_camera_fade),
-                            checked = settings.cameraFade,
-                            enabled = ready && !settings.trueFullScreen,
-                            onCheckedChange = { app.set(CapsuleSettings.CAMERA_FADE, it) },
-                        )
+                    if (advancedSettings) {
+                        item {
+                            TactileSwitchPreference(
+                                title = stringResource(R.string.tuning_camera_fade),
+                                checked = settings.cameraFade,
+                                enabled = ready && !settings.trueFullScreen,
+                                onCheckedChange = { app.set(CapsuleSettings.CAMERA_FADE, it) },
+                            )
+                        }
                     }
                 }
             }
@@ -473,9 +476,8 @@ internal fun TuningCategoryPage(
                             enabled = ready,
                         )
                     }
-                    item(R.string.lyric_word_lift) {
-                        // Keep the switch attached to the surrounding CardListGroup for its divider.
-                        ExpandableGroupContent(expanded = settings.wordLyrics) {
+                    if (advancedSettings) {
+                        expandableRow("wordLift", settings.wordLyrics, showDivider = true) {
                             TactileSwitchPreference(
                                 title = stringResource(R.string.lyric_word_lift),
                                 checked = settings.wordLift,
@@ -487,28 +489,30 @@ internal fun TuningCategoryPage(
                     item(R.string.hdr_settings) {
                         HubNavigation(stringResource(R.string.hdr_settings), onClick = onOpenHdr)
                     }
-                    item {
-                        TactileSwitchPreference(
-                            checked = settings.introDots,
-                            onCheckedChange = { app.set(CapsuleSettings.INTRO_DOTS, it) },
-                            title = stringResource(R.string.lyric_intro_dots),
-                            enabled = ready,
-                            summary = stringResource(R.string.lyric_intro_dots_summary),
+                    if (advancedSettings) {
+                        item {
+                            TactileSwitchPreference(
+                                checked = settings.introDots,
+                                onCheckedChange = { app.set(CapsuleSettings.INTRO_DOTS, it) },
+                                title = stringResource(R.string.lyric_intro_dots),
+                                enabled = ready,
+                                summary = stringResource(R.string.lyric_intro_dots_summary),
+                            )
+                        }
+                        val motionOptions = listOf(
+                            LineMotion.NONE to R.string.motion_none,
+                            LineMotion.UP to R.string.motion_up,
+                            LineMotion.FADE to R.string.motion_fade,
                         )
-                    }
-                    val motionOptions = listOf(
-                        LineMotion.NONE to R.string.motion_none,
-                        LineMotion.UP to R.string.motion_up,
-                        LineMotion.FADE to R.string.motion_fade,
-                    )
-                    item {
-                        TuningDropdown(
-                            title = stringResource(R.string.section_motion),
-                            items = motionOptions.map { stringResource(it.second) },
-                            selectedIndex = motionOptions.indexOfFirst { it.first == settings.motion },
-                            enabled = ready,
-                            onSelectedIndexChange = { app.setMotion(motionOptions[it].first) },
-                        )
+                        item {
+                            TuningDropdown(
+                                title = stringResource(R.string.section_motion),
+                                items = motionOptions.map { stringResource(it.second) },
+                                selectedIndex = motionOptions.indexOfFirst { it.first == settings.motion },
+                                enabled = ready,
+                                onSelectedIndexChange = { app.setMotion(motionOptions[it].first) },
+                            )
+                        }
                     }
                 }
                 SettingsPreferenceGroup(null) {
@@ -557,32 +561,34 @@ internal fun TuningCategoryPage(
                     }
                 }
                 NativeMediaFallbackGroup {
-                    item {
-                        TuningDropdown(
-                            title = stringResource(R.string.section_no_lyrics),
-                            items = listOf(stringResource(R.string.no_lyrics_empty), stringResource(R.string.no_lyrics_track),
-                                stringResource(R.string.pause_restore_native)),
-                            selectedIndex = NoLyricsMode.entries.indexOf(settings.noLyricsMode),
-                            enabled = ready,
-                            onSelectedIndexChange = { app.setNoLyrics(NoLyricsMode.entries[it]) },
-                        )
-                    }
-                    item {
-                        TuningDropdown(
-                            title = stringResource(R.string.pause_behavior),
-                            items = listOf(stringResource(R.string.pause_keep_current), stringResource(R.string.pause_restore_native)),
-                            selectedIndex = settings.pauseBehavior.ordinal,
-                            enabled = ready,
-                            onSelectedIndexChange = { app.setPauseBehavior(PauseBehavior.entries[it]) },
-                        )
-                    }
-                    item(R.string.pause_track_info_scroll) {
-                        TactileSwitchPreference(
-                            title = stringResource(R.string.pause_track_info_scroll),
-                            checked = settings.pauseTrackInfoScroll,
-                            enabled = ready,
-                            onCheckedChange = { app.set(CapsuleSettings.PAUSE_TRACK_INFO_SCROLL, it) },
-                        )
+                    if (advancedSettings) {
+                        item {
+                            TuningDropdown(
+                                title = stringResource(R.string.section_no_lyrics),
+                                items = listOf(stringResource(R.string.no_lyrics_empty), stringResource(R.string.no_lyrics_track),
+                                    stringResource(R.string.pause_restore_native)),
+                                selectedIndex = NoLyricsMode.entries.indexOf(settings.noLyricsMode),
+                                enabled = ready,
+                                onSelectedIndexChange = { app.setNoLyrics(NoLyricsMode.entries[it]) },
+                            )
+                        }
+                        item {
+                            TuningDropdown(
+                                title = stringResource(R.string.pause_behavior),
+                                items = listOf(stringResource(R.string.pause_keep_current), stringResource(R.string.pause_restore_native)),
+                                selectedIndex = settings.pauseBehavior.ordinal,
+                                enabled = ready,
+                                onSelectedIndexChange = { app.setPauseBehavior(PauseBehavior.entries[it]) },
+                            )
+                        }
+                        item(R.string.pause_track_info_scroll) {
+                            TactileSwitchPreference(
+                                title = stringResource(R.string.pause_track_info_scroll),
+                                checked = settings.pauseTrackInfoScroll,
+                                enabled = ready,
+                                onCheckedChange = { app.set(CapsuleSettings.PAUSE_TRACK_INFO_SCROLL, it) },
+                            )
+                        }
                     }
                 }
             }
@@ -632,7 +638,7 @@ internal fun HdrSettingsPage(modifier: Modifier, bottomClearance: Dp, state: Ter
 }
 
 @Composable
-internal fun ExpandablePreferenceRows(@StringRes title: Int, content: CardListGroupScope.() -> Unit) {
+internal fun ExpandablePreferenceRows(@StringRes title: Int, content: PreferenceRowsScope.() -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Column {
         ExpandableGroupHeader(
@@ -641,24 +647,8 @@ internal fun ExpandablePreferenceRows(@StringRes title: Int, content: CardListGr
             onExpandedChange = { expanded = it },
             modifier = Modifier.pressDownHaptic(),
         )
-        AnimatedPreferenceRows(expanded, content)
-    }
-}
-
-private fun CardListGroupScope.animatedPreferenceRows(
-    key: String,
-    expanded: Boolean,
-    content: CardListGroupScope.() -> Unit,
-) {
-    item(key) { AnimatedPreferenceRows(expanded, content) }
-}
-
-@Composable
-private fun AnimatedPreferenceRows(expanded: Boolean, content: CardListGroupScope.() -> Unit) {
-    ExpandableGroupContent(expanded = expanded) {
-        // CardListGroup emits multiple sibling rows. Measure them as one vertical stack.
-        Column {
-            CardListGroup(content = content)
+        ExpandableGroupContent(expanded = expanded) {
+            PreferenceRows(content)
         }
     }
 }

@@ -8,6 +8,13 @@
 - 内容：只写功能行为、处理边界和用户可见结果。
 - 代码：每项末尾写对应源码路径和行号。
 
+## 高级设置（2026-12-22）
+
+- 「关于」底部的「高级设置」默认关闭。「调整」隐藏整字避让前摄、前摄边缘模糊、逐字上浮、部分播放行为、日标汉字、交换原文与译文，以及封面模糊和暗化的选项。
+- 简洁模式下逐句向上滚动，无同步歌词时显示歌名和歌手，暂停时保持显示并停止滚动，前奏倒计时和日标汉字默认开启，原文与译文不交换。
+- 打开高级设置后，原有选项回到各自的分组，之前保存的值重新生效。
+- 代码：`app/src/main/java/shop/terramoor/github/io/settings/SettingsActivity.kt:934`、`app/src/main/java/shop/terramoor/github/io/settings/TuningPage.kt:152`、`app/src/main/java/shop/terramoor/github/io/settings/CapsuleSettings.kt:113`。
+
 ## 缓存占用空间（2026-12-15）
 
 - 歌词缓存和翻译缓存各自在已缓存首数后显示缓存内容的总大小，单位为 MB，保留两位小数。
@@ -51,13 +58,13 @@
 - TodayEatUbuntu-7K62 使用 SDK 37、JDK 25：`CentralLyricsListenerTest`（2）、`ExternalLyricsSelectionTest`（2）、`CapsuleTextViewportTest`（9）通过；`:app:assemblePublicRelease`（含 R8、Release 必要 lint）通过。
 - PJZ110 / Android 16 实机使用本地测试签名保留数据覆盖安装 public 2.0.7/code31，并重启 SystemUI。SurfaceFlinger 确认 Adreno 830 硬件渲染；此签名不用于正式发布。
 - 实机切歌及 QQ 音乐退出后重新连接，快照均出现 `lyricSource=lyricon`、`lyricStatus=success`。状态栏截图确认歌词跨摄像头左右显示、波形位于右端。内页右段由 `230..350` 扩为 `353..595`，外框 `595×105`；临时诊断测得文字视口 `87..514.5`，诊断代码已移除。
-- 播放器退出后胶囊消失、原生时钟恢复。截图、快照、原包与测试包仅保存在本地 `captures/2.0.7/`，不入 Git。
+- 播放器退出后流体云消失、原生时钟恢复。截图、快照、原包与测试包仅保存在本地 `captures/2.0.7/`，不入 Git。
 - 边界：未逐一强制两端全部注册顺序；未单独验证设置开关恢复；截图不能证明全部过渡帧无闪烁。无词、纯音乐及来源本身未提供时间轴的情况仍可显示歌曲信息。
 - 代码：`app/src/main/java/shop/terramoor/github/io/lyrics/provider/CentralLyricsListener.kt`、`ExternalLyricsRelay.kt`、`app/src/main/java/shop/terramoor/github/io/systemui/NativeCapsuleContentWidth.kt`、`CapsuleLabels.kt`、`third_party/hle-provider-host/src/main/kotlin/io/github/proify/lyricon/central/registration/RegistrationHandler.kt`。
 
-## ColorOS 16 胶囊歌词右侧显示（2026-12-08）
+## ColorOS 16 流体云歌词右侧显示（2026-12-08）
 
-- 胶囊平稳显示时，如果歌词被波形的原始布局位置截在摄像头附近，而波形实际显示在右侧，就按波形的实际位置确定歌词右边界。
+- 流体云平稳显示时，如果歌词被波形的原始布局位置截在摄像头附近，而波形实际显示在右侧，就按波形的实际位置确定歌词右边界。
 - 代码：`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleLabels.kt:469`、`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleLabels.kt:528`
 
 ## 内置歌词搜索定稿后翻译（2026-12-06）
@@ -173,13 +180,13 @@
 ## 对齐 AMLL 歌词动效（2026-12-05）
 
 - 逐字扫光、明暗、停顿、字符错峰、辉光、形变、上浮和退场按 AMLL 动效调整。
-- 胶囊和息屏歌词共用错峰淡入、呼吸、依次点亮和淡出效果。
+- 流体云和息屏歌词共用错峰淡入、呼吸、依次点亮和淡出效果。
 - 右到左、混排、注音和英语音节沿用现有歌词路径。
 - 代码：`app/src/main/java/shop/terramoor/github/io/systemui/AmllWordGlow.kt:8-54`、`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleLyricStrip.kt:398-527,705-854`
 
 ## 流体云过渡与退场（2026-12-05）
 
-- 修复歌词胶囊切换到间奏倒计时、播放器退出以及原生与模块内容互换时的瞬间缩放。
+- 修复流体云歌词切换到间奏倒计时、播放器退出以及原生与模块内容互换时的瞬间缩放。
 - 宽度、透明度和内容切换现在沿用当前画面连续过渡。
-- 模块关闭、胶囊归属改变或系统接管时会恢复原生布局。
+- 模块关闭、流体云归属改变或系统接管时会恢复原生布局。
 - 代码：`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleRuntime.kt`、`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleLabels.kt`、`app/src/main/java/shop/terramoor/github/io/systemui/AodLyricOverlay.kt`

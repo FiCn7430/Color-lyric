@@ -25,8 +25,6 @@ import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.basic.BasicComponent
 import io.github.suqi8.coui.kmp.basic.Button
 import io.github.suqi8.coui.kmp.basic.ButtonDefaults
-import io.github.suqi8.coui.kmp.basic.CardListGroupScope
-import io.github.suqi8.coui.kmp.basic.ExpandableGroupContent
 import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.basic.TextField
 import io.github.suqi8.coui.kmp.basic.TextFieldMode
@@ -34,7 +32,7 @@ import shop.terramoor.github.io.R
 import shop.terramoor.github.io.settings.TerraMoorApp.Connection
 
 @Composable
-internal fun NativeMediaFallbackGroup(content: CardListGroupScope.() -> Unit) {
+internal fun NativeMediaFallbackGroup(content: PreferenceRowsScope.() -> Unit) {
     val app = LocalContext.current.applicationContext as TerraMoorApp
     val state by app.state.collectAsState()
     val packages = state.settings.nativeMediaPackages
@@ -56,17 +54,15 @@ internal fun NativeMediaFallbackGroup(content: CardListGroupScope.() -> Unit) {
                 enabled = adding || (ready && packages.size < MAX_NATIVE_MEDIA_PACKAGES),
             )
         }
-        item("nativeMediaPackageEditor") {
-            ExpandableGroupContent(expanded = adding) {
-                NativeMediaPackageEditor(
-                    input = input,
-                    onInput = { input = it },
-                    packages = packages,
-                    enabled = ready,
-                    onAdd = { if (app.addNativeMediaPackages(input)) input = "" },
-                    onClose = { adding = false; input = "" },
-                )
-            }
+        expandableRow("nativeMediaPackageEditor", adding) {
+            NativeMediaPackageEditor(
+                input = input,
+                onInput = { input = it },
+                packages = packages,
+                enabled = ready,
+                onAdd = { if (app.addNativeMediaPackages(input)) input = "" },
+                onClose = { adding = false; input = "" },
+            )
         }
         packages.sorted().forEach { pkg ->
             item {

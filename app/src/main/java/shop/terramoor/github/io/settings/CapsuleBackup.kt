@@ -52,6 +52,7 @@ internal object CapsuleBackup {
             .put(CapsuleSettings.NO_LYRICS, settings.noLyricsMode.name)
             .put(CapsuleSettings.PAUSE_BEHAVIOR, settings.pauseBehavior.name)
             .put(CapsuleSettings.PAUSE_TRACK_INFO_SCROLL, settings.pauseTrackInfoScroll)
+            .put(CapsuleSettings.ADVANCED_SETTINGS, settings.advancedSettings)
             .put(CapsuleSettings.COS16_AOD_LYRICS, settings.cos16AodLyrics)
             .put(CapsuleSettings.COS16_AOD_UNLOCK_WHITELIST, settings.cos16AodUnlockWhitelist)
         CapsuleTuning.entries.forEach { data.put(it.key, settings[it]) }
@@ -146,6 +147,7 @@ internal object CapsuleBackup {
             pauseBehavior = if (version >= 14) PauseBehavior.valueOf(data.getString(CapsuleSettings.PAUSE_BEHAVIOR))
             else lyrics.pauseBehavior,
             pauseTrackInfoScroll = data.opt(CapsuleSettings.PAUSE_TRACK_INFO_SCROLL) as? Boolean ?: false,
+            advancedSettings = data.opt(CapsuleSettings.ADVANCED_SETTINGS) as? Boolean ?: false,
             cos16AodLyrics = if (version >= 17) flag(CapsuleSettings.COS16_AOD_LYRICS) else true,
             cos16AodUnlockWhitelist = if (version >= 17) flag(CapsuleSettings.COS16_AOD_UNLOCK_WHITELIST) else true,
             tuning = tuning,
@@ -207,6 +209,7 @@ internal fun SharedPreferences.Editor.writeSettings(settings: CapsuleSettings) {
     putString(CapsuleSettings.NO_LYRICS, settings.noLyricsMode.name)
     putString(CapsuleSettings.PAUSE_BEHAVIOR, settings.pauseBehavior.name)
     putBoolean(CapsuleSettings.PAUSE_TRACK_INFO_SCROLL, settings.pauseTrackInfoScroll)
+    putBoolean(CapsuleSettings.ADVANCED_SETTINGS, settings.advancedSettings)
     putBoolean(CapsuleSettings.COS16_AOD_LYRICS, settings.cos16AodLyrics)
     putBoolean(CapsuleSettings.COS16_AOD_UNLOCK_WHITELIST, settings.cos16AodUnlockWhitelist)
     CapsuleSettings.retiredTintKeys.forEach { remove(it) }

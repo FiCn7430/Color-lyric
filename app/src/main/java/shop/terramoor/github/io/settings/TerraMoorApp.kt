@@ -158,6 +158,7 @@ class TerraMoorApp : Application(), XposedServiceHelper.OnServiceListener {
             CapsuleSettings.HDR_LYRIC_HIGHLIGHT -> current.copy(hdrLyricHighlight = checked)
             CapsuleSettings.HDR_SECOND_ROW -> current.copy(hdrSecondRow = checked)
             CapsuleSettings.PAUSE_TRACK_INFO_SCROLL -> current.copy(pauseTrackInfoScroll = checked)
+            CapsuleSettings.ADVANCED_SETTINGS -> current.copy(advancedSettings = checked)
             CapsuleSettings.HDR_FIRST_ROW -> current.copy(hdrFirstRow = checked)
             CapsuleSettings.HDR_TRACK_INFO -> current.copy(hdrTrackInfo = checked)
             CapsuleSettings.HDR_BACKGROUND -> current.copy(hdrBackground = checked)
@@ -312,6 +313,7 @@ class TerraMoorApp : Application(), XposedServiceHelper.OnServiceListener {
             enabled = current.enabled,
             doubleLine = current.doubleLine,
             artwork = current.artwork,
+            advancedSettings = current.advancedSettings,
             cos16AodLyrics = current.cos16AodLyrics,
             cos16AodUnlockWhitelist = current.cos16AodUnlockWhitelist,
         )

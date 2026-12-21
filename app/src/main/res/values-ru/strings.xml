@@ -377,4 +377,5 @@
     <string name="upgrade_provider_message">Если до обновления был включён %1$s, отключите модуль в LSPosed → Модули и перезагрузите телефон.</string>
     <string name="upgrade_provider_hold">Нажмите и удерживайте для подтверждения</string>
     <string name="lyrics_cache_count_and_space">%1$s · занято %2$.2f МБ</string>
+    <string name="about_advanced_settings">Расширенные настройки</string>
 </resources>

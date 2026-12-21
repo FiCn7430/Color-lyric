@@ -104,8 +104,6 @@ import io.github.suqi8.coui.kmp.basic.HorizontalDivider
 import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.CardDefaults
-import io.github.suqi8.coui.kmp.basic.CardListGroup
-import io.github.suqi8.coui.kmp.basic.CardListGroupScope
 import io.github.suqi8.coui.kmp.preference.ArrowPreference
 import io.github.suqi8.coui.kmp.preference.PreferenceCategory
 import io.github.suqi8.coui.kmp.basic.Text
@@ -685,6 +683,9 @@ private fun SettingsPage(
                                                     canExportDiagnostics, onExportDiagnostics, updateResult,
                                                     checkForUpdates, openReleases,
                                                     openAllContributors = { showAllContributors = true },
+                                                    advancedSettings = state.settings.advancedSettings,
+                                                    canChangeAdvancedSettings = state.connection == Connection.READY,
+                                                    onAdvancedSettingsChange = { app.set(CapsuleSettings.ADVANCED_SETTINGS, it) },
                                                 )
                                             }
                                         }
@@ -872,6 +873,9 @@ private fun AboutPage(
     checkForUpdates: () -> Unit,
     openReleases: () -> Unit,
     openAllContributors: () -> Unit,
+    advancedSettings: Boolean,
+    canChangeAdvancedSettings: Boolean,
+    onAdvancedSettingsChange: (Boolean) -> Unit,
 ) {
     SettingsList(modifier, bottomClearance) {
         AboutIdentityCard(version)
@@ -926,6 +930,16 @@ private fun AboutPage(
             }
         }
         AboutAcknowledgments(openWeb)
+        SettingsPreferenceGroup(null) {
+            item(R.string.about_advanced_settings) {
+                TactileSwitchPreference(
+                    title = stringResource(R.string.about_advanced_settings),
+                    checked = advancedSettings,
+                    enabled = canChangeAdvancedSettings,
+                    onCheckedChange = onAdvancedSettingsChange,
+                )
+            }
+        }
     }
 }
 
@@ -1121,11 +1135,11 @@ internal fun SettingsList(
 }
 
 @Composable
-internal fun SettingsPreferenceGroup(title: String?, content: CardListGroupScope.() -> Unit) {
+internal fun SettingsPreferenceGroup(title: String?, content: PreferenceRowsScope.() -> Unit) {
     Column {
         if (title != null) PreferenceCategory(title = title)
         Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
-            CardListGroup(content = content)
+            PreferenceRows(content)
         }
     }
 }
