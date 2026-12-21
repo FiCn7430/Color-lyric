@@ -59,22 +59,24 @@ jobs:
         run: cp app/build/outputs/apk/local/debug/app-local-debug.apk "app/build/outputs/apk/local/debug/Color-lyric-debug-v${{ steps.version.outputs.version_name }}.apk"
 
       - name: 上传调试包
+        id: upload_debug_apk
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Color-lyric-debug-v${{ steps.version.outputs.version_name }}
           path: app/build/outputs/apk/local/debug/Color-lyric-debug-v${{ steps.version.outputs.version_name }}.apk
+          archive: false
           if-no-files-found: error
           retention-days: 14
 
       - name: 写入调试包摘要
         shell: bash
+        env:
+          APK_URL: ${{ steps.upload_debug_apk.outputs.artifact-url }}
         run: |
           {
             echo "# 调试包构建摘要"
             echo
             echo "- 版本：${{ steps.version.outputs.version_name }}"
-            echo "- 工件：\`Color-lyric-debug-v${{ steps.version.outputs.version_name }}\`"
-            echo "- APK：\`Color-lyric-debug-v${{ steps.version.outputs.version_name }}.apk\`"
+            echo "- 下载：[Color-lyric-debug-v${{ steps.version.outputs.version_name }}.apk]($APK_URL)"
           } >> "$GITHUB_STEP_SUMMARY"
 
   sign-public-release:
@@ -165,21 +167,23 @@ jobs:
           "$tools/zipalign" -c -P 16 4 "$signed"
 
       - name: 上传已签名正式包
+        id: upload_release_apk
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Color-lyric-release-v${{ steps.version.outputs.version_name }}
           path: app/build/outputs/apk/public/release/Color-lyric-release-v${{ steps.version.outputs.version_name }}.apk
+          archive: false
           if-no-files-found: error
           retention-days: 14
 
       - name: 写入正式包摘要
         shell: bash
+        env:
+          APK_URL: ${{ steps.upload_release_apk.outputs.artifact-url }}
         run: |
           {
             echo "# 正式包签名摘要"
             echo
             echo "- 版本：${{ steps.version.outputs.version_name }}"
-            echo "- 工件：\`Color-lyric-release-v${{ steps.version.outputs.version_name }}\`"
-            echo "- APK：\`Color-lyric-release-v${{ steps.version.outputs.version_name }}.apk\`"
+            echo "- 下载：[Color-lyric-release-v${{ steps.version.outputs.version_name }}.apk]($APK_URL)"
             echo "- 签名、证书和 16 KiB 对齐校验：通过"
           } >> "$GITHUB_STEP_SUMMARY"
