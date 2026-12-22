@@ -10,10 +10,10 @@
 
 ## 高级设置（2026-12-22）
 
-- 「关于」底部的「高级设置」默认关闭。「调整」隐藏整字避让前摄、前摄边缘模糊、逐字上浮、部分播放行为、日标汉字、交换原文与译文，以及封面模糊和暗化的选项。
+- 「关于」底部的「高级设置」默认关闭。「调整」隐藏真全面屏、摄像头避让间距、整字避让前摄、前摄边缘模糊、逐字上浮、部分播放行为、日标汉字、交换原文与译文，以及封面模糊和暗化的选项。
 - 简洁模式下逐句向上滚动，无同步歌词时显示歌名和歌手，暂停时保持显示并停止滚动，前奏倒计时和日标汉字默认开启，原文与译文不交换。
-- 打开高级设置后，原有选项回到各自的分组，之前保存的值重新生效。
-- 代码：`app/src/main/java/shop/terramoor/github/io/settings/SettingsActivity.kt:934`、`app/src/main/java/shop/terramoor/github/io/settings/TuningPage.kt:152`、`app/src/main/java/shop/terramoor/github/io/settings/CapsuleSettings.kt:113`。
+- 打开高级设置后，原有选项回到各自的分组。关闭高级设置时，真全面屏和摄像头避让间距只隐藏入口，已保存的值持续生效。
+- 代码：`app/src/main/java/shop/terramoor/github/io/settings/SettingsActivity.kt:934`、`app/src/main/java/shop/terramoor/github/io/settings/TuningPage.kt:432`、`app/src/main/java/shop/terramoor/github/io/settings/CapsuleSettings.kt:113`。
 
 ## 缓存占用空间（2026-12-15）
 

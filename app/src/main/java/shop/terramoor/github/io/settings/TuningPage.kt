@@ -429,17 +429,17 @@ internal fun TuningCategoryPage(
                         )
                     }
                 }
-                SettingsPreferenceGroup(null) {
-                    item {
-                        TactileSwitchPreference(
-                            checked = settings.trueFullScreen,
-                            onCheckedChange = { app.set(CapsuleSettings.TRUE_FULL_SCREEN, it) },
-                            title = stringResource(R.string.tuning_true_full_screen),
-                            summary = stringResource(R.string.tuning_true_full_screen_summary),
-                            enabled = ready,
-                        )
-                    }
-                    if (advancedSettings) {
+                if (advancedSettings) {
+                    SettingsPreferenceGroup(null) {
+                        item {
+                            TactileSwitchPreference(
+                                checked = settings.trueFullScreen,
+                                onCheckedChange = { app.set(CapsuleSettings.TRUE_FULL_SCREEN, it) },
+                                title = stringResource(R.string.tuning_true_full_screen),
+                                summary = stringResource(R.string.tuning_true_full_screen_summary),
+                                enabled = ready,
+                            )
+                        }
                         item {
                             TactileSwitchPreference(
                                 checked = settings.cameraWordAvoidance,
@@ -448,12 +448,10 @@ internal fun TuningCategoryPage(
                                 enabled = ready && !settings.trueFullScreen,
                             )
                         }
-                    }
-                    item(R.string.tune_camera_clearance) {
-                        slider(CapsuleTuning.CAMERA_CLEARANCE, R.string.tune_camera_clearance,
-                            R.string.value_dp, ready && !settings.trueFullScreen)
-                    }
-                    if (advancedSettings) {
+                        item(R.string.tune_camera_clearance) {
+                            slider(CapsuleTuning.CAMERA_CLEARANCE, R.string.tune_camera_clearance,
+                                R.string.value_dp, ready && !settings.trueFullScreen)
+                        }
                         item {
                             TactileSwitchPreference(
                                 title = stringResource(R.string.tuning_camera_fade),
