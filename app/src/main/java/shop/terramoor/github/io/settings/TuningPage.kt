@@ -305,7 +305,7 @@ internal fun TuningCategoryPage(
                         item(R.string.custom_lyric_font) {
                             BasicComponent(
                                 title = stringResource(R.string.custom_lyric_font),
-                                summary = if ((!advancedSettings || settings.japaneseLyricFont) && settings.customLyricFontId != null) {
+                                summary = if (settings.japaneseLyricFont && settings.customLyricFontId != null) {
                                     stringResource(R.string.custom_lyric_font_active)
                                 } else null,
                                 enabled = ready && !customFontBusy,

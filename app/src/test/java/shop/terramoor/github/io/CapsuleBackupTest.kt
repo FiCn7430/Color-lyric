@@ -163,7 +163,7 @@ class CapsuleBackupTest {
         assertEquals(100, fresh[CapsuleTuning.TINT_STRENGTH])
     }
 
-    @Test fun simplifiedDisplayUsesDefaultsWhileBackupRestoresAdvancedChoices() {
+    @Test fun hidingAdvancedSettingsKeepsSavedRenderingChoicesAfterBackupRestore() {
         val saved = CapsuleSettings(
             swapTranslation = true,
             wordLift = false,
@@ -175,33 +175,21 @@ class CapsuleBackupTest {
             noLyricsMode = NoLyricsMode.NATIVE,
             pauseBehavior = PauseBehavior.RESTORE_NATIVE,
             pauseTrackInfoScroll = false,
-            showCover = false,
-        ).withTuning(mapOf(CapsuleTuning.BLUR to 9, CapsuleTuning.ARTWORK_DIM to 35, CapsuleTuning.ISLAND_WIDTH to 184))
-        val snapshot = CapsuleBackup.decode(CapsuleBackup.encode(saved).byteInputStream())
-        val simple = snapshot.effectiveForDisplay()
-        assertFalse(simple.swapTranslation)
-        assertTrue(simple.wordLift)
-        assertTrue(simple.japaneseLyricFont)
-        assertFalse(simple.cameraWordAvoidance)
-        assertTrue(simple.introDots)
-        assertTrue(simple.cameraFade)
-        assertEquals(LineMotion.UP, simple.motion)
-        assertEquals(NoLyricsMode.TRACK, simple.noLyricsMode)
-        assertEquals(PauseBehavior.KEEP_CURRENT, simple.pauseBehavior)
-        assertTrue(simple.pauseTrackInfoScroll)
-        assertEquals(5, simple[CapsuleTuning.BLUR])
-        assertEquals(0, simple[CapsuleTuning.ARTWORK_DIM])
-        assertEquals(184, simple[CapsuleTuning.ISLAND_WIDTH])
-        assertFalse(simple.showCover)
+        ).withTuning(CapsuleTuning.entries.associateWith { it.default }).withTuning(
+            mapOf(CapsuleTuning.BLUR to 9, CapsuleTuning.ARTWORK_DIM to 35, CapsuleTuning.CAMERA_CLEARANCE to 3),
+        )
+        val hidden = CapsuleBackup.decode(CapsuleBackup.encode(saved).byteInputStream())
+        assertFalse(hidden.advancedSettings)
+        assertEquals(saved, hidden.forRendering())
 
         val advanced = saved.copy(advancedSettings = true)
         val restored = CapsuleBackup.decode(CapsuleBackup.encode(advanced).byteInputStream())
         assertTrue(restored.advancedSettings)
-        assertEquals(snapshot.copy(advancedSettings = true), restored.effectiveForDisplay())
+        assertEquals(saved, restored.forRendering())
 
         val old = JSONObject(CapsuleBackup.encode(advanced))
         old.getJSONObject("settings").remove(CapsuleSettings.ADVANCED_SETTINGS)
-        assertEquals(snapshot, CapsuleBackup.decode(old.toString().byteInputStream()))
+        assertEquals(saved, CapsuleBackup.decode(old.toString().byteInputStream()))
     }
 
     @Test fun v5TranslationFlagMigratesWithLegacySliderKeys() {

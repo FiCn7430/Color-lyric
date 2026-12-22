@@ -202,7 +202,7 @@ internal class CapsuleRuntime(
 
     private fun applySettings(next: CapsuleSettings) {
         val previous = settings
-        settings = next.effectiveForDisplay()
+        settings = next.forRendering()
         diagnostics.note("Settings read, changed=${settings != previous}, $settings")
         trace("tint/settings", "module=${settings.enabled}, enabled=${settings.lyricTintEnabled}, " +
             "algorithm=${settings.lyricTintMode}, strength=${settings[CapsuleTuning.TINT_STRENGTH]}, " +

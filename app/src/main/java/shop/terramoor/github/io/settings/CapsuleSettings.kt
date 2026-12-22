@@ -109,20 +109,8 @@ internal data class CapsuleSettings(
 
     operator fun get(option: CapsuleTuning): Int = tuning[option] ?: option.default
 
-    // Apply simplified-mode defaults for rendering without changing saved advanced preferences.
-    fun effectiveForDisplay(): CapsuleSettings = if (advancedSettings) this else copy(
-        swapTranslation = defaults.swapTranslation,
-        wordLift = defaults.wordLift,
-        japaneseLyricFont = defaults.japaneseLyricFont,
-        cameraWordAvoidance = defaults.cameraWordAvoidance,
-        introDots = defaults.introDots,
-        cameraFade = defaults.cameraFade,
-        motion = defaults.motion,
-        noLyricsMode = defaults.noLyricsMode,
-        pauseBehavior = defaults.pauseBehavior,
-        pauseTrackInfoScroll = defaults.pauseTrackInfoScroll,
-        tuning = tuning - CapsuleTuning.BLUR - CapsuleTuning.ARTWORK_DIM,
-    )
+    // Visibility of settings rows must not change rendering or trigger a refresh.
+    fun forRendering(): CapsuleSettings = if (advancedSettings) copy(advancedSettings = false) else this
 
     fun effectiveFirstRowSize(missingTranslationSingleLine: Boolean): Int =
         (get(CapsuleTuning.FIRST_ROW_SIZE) + if (missingTranslationSingleLine && fallbackSingleLineExpand) 2 else 0)

@@ -74,7 +74,7 @@ internal class CapsulePreviewView(context: Context) : View(context) {
     }
 
     fun show(savedSettings: CapsuleSettings, newLanguage: PreviewLanguage) {
-        val newSettings = savedSettings.effectiveForDisplay()
+        val newSettings = savedSettings.forRendering()
         if (settings == newSettings && language == newLanguage) return
         val motionChanged = settings.motion != newSettings.motion
         val languageChanged = language != newLanguage
