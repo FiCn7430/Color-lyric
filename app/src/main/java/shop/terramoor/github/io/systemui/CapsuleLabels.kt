@@ -550,7 +550,6 @@ internal class CapsuleLabels(
                 }
                 delay
             } else drawLyrics(blendLyricInks(inkLayers))
-            drawCountdownRing(canvas, line, settings, position)
             val widthDelay = viewportPosition?.let { sampledPosition ->
                 line.countdown?.let { interludeWidthRedrawDelay(it, sampledPosition) }
             }
@@ -710,10 +709,18 @@ internal class CapsuleLabels(
         return !countdownRingRect.isEmpty && countdownRingRect.right > countdownRingRect.left
     }
 
-    /** Shows the remaining countdown time as a ring on the song artwork circle. */
-    private fun drawCountdownRing(canvas: Canvas, line: LyricFrame, settings: CapsuleSettings, position: Long) {
+    /**
+     * Shows the remaining countdown time as a ring on the song artwork circle. Drawn after the
+     * capsule children (in the foreground draw) so the artwork does not cover the ring.
+     */
+    fun drawCountdownRing(canvas: Canvas) {
+        if (!capsule.isShown) return
+        val settings = displaySettings ?: return
+        val line = displayLine ?: return
         val countdown = line.countdown ?: return
         if (!settings.introCountdownRing || !settings.showCover) return
+        val now = SystemClock.elapsedRealtime()
+        val position = if (line.isTrackInfo) now else viewportPosition ?: clock?.position(now) ?: line.startMs
         if (position < countdown.startMs || position >= countdown.endMs) return
         if (!target.artwork.isShown || !artworkBoundsInCapsule()) return
         val radius = minOf(countdownRingRect.width(), countdownRingRect.height()) / 2f

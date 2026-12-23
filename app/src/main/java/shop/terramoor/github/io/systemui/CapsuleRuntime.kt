@@ -810,6 +810,12 @@ internal class CapsuleRuntime(
     fun isNativeForeground(drawable: Any?): Boolean =
         drawable != null && drawable === labels?.target?.capsule?.foreground
 
+    /** Draws the intro countdown ring above the capsule children, using the foreground canvas. */
+    fun drawCountdownOverlay(canvas: Canvas) {
+        if (Looper.myLooper() != main.looper || !settings.enabled) return
+        labels?.takeIf { !it.nativeWhilePaused || it.hasNativeReturn }?.drawCountdownRing(canvas)
+    }
+
     fun updateNativeBorderShadow(drawable: Any, progressPrepared: Boolean) {
         if (updatingBorderShadow) return
         val binding = labels ?: return
