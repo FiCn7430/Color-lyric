@@ -1583,7 +1583,14 @@ internal class CapsuleRuntime(
         val binding = labels
         labels = null
         boundsAnimationBinding = null
-        realtimeMediaWave?.update(packageName = null, enabled = false, playing = false, visible = false)
+        // Hiding the capsule only pauses frame delivery; the capture stays attached to the
+        // playing session until the session ends or the player, settings or playback change.
+        realtimeMediaWave?.update(
+            packageName = session?.controller?.packageName,
+            enabled = settings.enabled && settings.showWaveform && settings.realtimeMediaWave,
+            playing = session?.isPlaying == true,
+            visible = false,
+        )
         if (binding != null) {
             binding.close()
             diagnostics.note("Native capsule content restored and labels released")
