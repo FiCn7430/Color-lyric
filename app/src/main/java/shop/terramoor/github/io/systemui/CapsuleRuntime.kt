@@ -288,9 +288,11 @@ internal class CapsuleRuntime(
     private fun updateRealtimeMediaWave() {
         val binding = labels
         val controller = session?.controller
-        val active = settings.enabled && settings.showWaveform && settings.realtimeMediaWave &&
-            !mediaOwnerBlocked && closingMedia == null
-        binding?.setRealtimeWavePaused(active && session?.isPaused == true)
+        val showWave = settings.enabled && settings.showWaveform && !mediaOwnerBlocked && closingMedia == null
+        val active = showWave && settings.realtimeMediaWave
+        val visible = binding?.target?.capsule?.isShown == true && !binding.hasNativeReturn &&
+            !binding.hasNativeTakeover && !binding.nativeWhilePaused
+        binding?.setWaveformState(showWave, session?.isPlaying == true, session?.isPaused == true, visible)
         if (!active) {
             realtimeMediaWave?.update(null, false, false, false)
             return
@@ -300,8 +302,6 @@ internal class CapsuleRuntime(
             realtimeMediaWave?.update(null, false, false, false)
             return
         }
-        val visible = binding?.target?.capsule?.isShown == true && !binding.hasNativeReturn &&
-            !binding.hasNativeTakeover && !binding.nativeWhilePaused
         try {
             val wave = realtimeMediaWave ?: CapsuleRealtimeMediaWave(context, main, { levels ->
                 labels?.updateRealtimeWave(levels)
@@ -809,6 +809,12 @@ internal class CapsuleRuntime(
 
     fun isNativeForeground(drawable: Any?): Boolean =
         drawable != null && drawable === labels?.target?.capsule?.foreground
+
+    /** Draws the intro countdown ring above the capsule children, using the foreground canvas. */
+    fun drawCountdownOverlay(canvas: Canvas) {
+        if (Looper.myLooper() != main.looper || !settings.enabled) return
+        labels?.takeIf { !it.nativeWhilePaused || it.hasNativeReturn }?.drawCountdownRing(canvas)
+    }
 
     fun updateNativeBorderShadow(drawable: Any, progressPrepared: Boolean) {
         if (updatingBorderShadow) return
@@ -1577,7 +1583,14 @@ internal class CapsuleRuntime(
         val binding = labels
         labels = null
         boundsAnimationBinding = null
-        realtimeMediaWave?.update(packageName = null, enabled = false, playing = false, visible = false)
+        // Hiding the capsule only pauses frame delivery; the capture stays attached to the
+        // playing session until the session ends or the player, settings or playback change.
+        realtimeMediaWave?.update(
+            packageName = session?.controller?.packageName,
+            enabled = settings.enabled && settings.showWaveform && settings.realtimeMediaWave,
+            playing = session?.isPlaying == true,
+            visible = false,
+        )
         if (binding != null) {
             binding.close()
             diagnostics.note("Native capsule content restored and labels released")
@@ -1591,7 +1604,7 @@ internal class CapsuleRuntime(
         main.removeCallbacks(noLyricsCheck)
         val current = session
         session = null
-        labels?.setRealtimeWavePaused(false)
+        labels?.setWaveformState(false, false, false, false)
         realtimeMediaWave?.update(packageName = null, enabled = false, playing = false, visible = false)
         current?.cancelMetadataExpiry()
         updatePauseOwner()

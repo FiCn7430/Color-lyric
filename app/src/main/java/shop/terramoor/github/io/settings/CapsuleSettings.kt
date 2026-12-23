@@ -71,6 +71,7 @@ internal data class CapsuleSettings(
     val customLyricFontId: String? = null,
     val cameraWordAvoidance: Boolean = false,
     val introDots: Boolean = true,
+    val introCountdownRing: Boolean = true,
     val nativeMediaPackages: Set<String> = emptySet(),
     val missingPronunciationMode: MissingTranslationMode = MissingTranslationMode.SINGLE_LINE,
     val missingTranslationMode: MissingTranslationMode = MissingTranslationMode.SINGLE_LINE,
@@ -136,6 +137,7 @@ internal data class CapsuleSettings(
         const val CUSTOM_LYRIC_FONT_ID = "custom_lyric_font_id"
         const val CAMERA_WORD_AVOIDANCE = "camera_word_avoidance"
         const val INTRO_DOTS = "intro_dots"
+        const val INTRO_COUNTDOWN_RING = "intro_countdown_ring"
         const val NATIVE_MEDIA_PACKAGES = "native_media_packages"
         const val MISSING_PRONUNCIATION_MODE = "missing_pronunciation_mode"
         const val MISSING_TRANSLATION_MODE = "missing_translation_mode"
@@ -196,6 +198,7 @@ internal data class CapsuleSettings(
                 customLyricFontId = prefs.getString(CUSTOM_LYRIC_FONT_ID, null)?.takeIf(::isCustomFontId),
                 cameraWordAvoidance = prefs.getBoolean(CAMERA_WORD_AVOIDANCE, defaults.cameraWordAvoidance),
                 introDots = prefs.getBoolean(INTRO_DOTS, defaults.introDots),
+                introCountdownRing = prefs.getBoolean(INTRO_COUNTDOWN_RING, defaults.introCountdownRing),
                 nativeMediaPackages = decodeNativeMediaPackages(prefs.getString(NATIVE_MEDIA_PACKAGES, null)),
                 missingPronunciationMode = prefs.enumValue(MISSING_PRONUNCIATION_MODE, defaults.missingPronunciationMode),
                 missingTranslationMode = prefs.enumValue(MISSING_TRANSLATION_MODE, defaults.missingTranslationMode),

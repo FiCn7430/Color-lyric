@@ -144,6 +144,7 @@ class TerraMoorApp : Application(), XposedServiceHelper.OnServiceListener {
             CapsuleSettings.JAPANESE_LYRIC_FONT -> current.copy(japaneseLyricFont = checked)
             CapsuleSettings.CAMERA_WORD_AVOIDANCE -> current.copy(cameraWordAvoidance = checked)
             CapsuleSettings.INTRO_DOTS -> current.copy(introDots = checked)
+            CapsuleSettings.INTRO_COUNTDOWN_RING -> current.copy(introCountdownRing = checked)
             CapsuleSettings.ARTWORK -> current.copy(artwork = checked)
             CapsuleSettings.LYRIC_TINT_ENABLED -> current.copy(lyricTintEnabled = checked)
             CapsuleSettings.SHOW_COVER -> current.copy(showCover = checked)
