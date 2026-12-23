@@ -10,7 +10,10 @@ import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
 import android.media.audiofx.Visualizer
 import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
 import android.os.PowerManager
+import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import android.view.Choreographer
@@ -18,7 +21,15 @@ import shop.terramoor.github.io.diagnostics.DiagnosticLog
 import kotlin.math.ceil
 import kotlin.math.sqrt
 
-/** Captures only the selected player's permitted audio session; every failure leaves OEM bars intact. */
+/**
+ * Captures only the selected player's permitted audio session; every failure leaves OEM bars intact.
+ *
+ * The capture lifecycle is independent from capsule visibility: one Visualizer stays attached to
+ * the playing session and show/hide transitions only gate frame delivery. Repeated fluid-cloud
+ * show/hide animations therefore no longer attach and detach the audio effect on every transition,
+ * which could briefly stall the player's audio. All audio framework calls run on a dedicated
+ * looper instead of the SystemUI main thread.
+ */
 internal class CapsuleRealtimeMediaWave(
     context: android.content.Context,
     private val main: Handler,
@@ -30,37 +41,50 @@ internal class CapsuleRealtimeMediaWave(
     private val audio = appContext.getSystemService(AudioManager::class.java)
     private val power = appContext.getSystemService(PowerManager::class.java)
     private val keyguard = appContext.getSystemService(KeyguardManager::class.java)
-    private val uidCache = HashMap<String, Int>()
     private val playerState by lazy { AudioPlaybackConfiguration::class.java.getMethod("getPlayerState") }
     private val clientUid by lazy { AudioPlaybackConfiguration::class.java.getMethod("getClientUid") }
     private val sessionId by lazy { AudioPlaybackConfiguration::class.java.getMethod("getSessionId") }
     private val deviceIds = runCatching {
         AudioPlaybackConfiguration::class.java.getDeclaredField("mDeviceIds").apply { isAccessible = true }
     }.getOrNull()
-    private var packageName: String? = null
-    private var enabled = false
-    private var playing = false
-    private var visible = false
-    private var lastInteractive: Boolean? = null
+
+    private val worker = HandlerThread("CapsuleRealtimeWave", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
+    private val workerHandler = Handler(worker.looper)
+
+    // Desired state is written on the caller (main) thread and read on the worker.
+    @Volatile private var desiredPackage: String? = null
+    @Volatile private var desiredEnabled = false
+    @Volatile private var desiredPlaying = false
+    @Volatile private var desiredVisible = false
+    @Volatile private var deliverVisible = false
+    @Volatile private var closed = false
+    @Volatile private var capturing = false
+    @Volatile private var generation = 0
+    @Volatile private var lastFrameAt = 0L
+
+    // Worker-only state.
+    private val uidCache = HashMap<String, Int>()
     private var registered = false
     private var screenReceiverRegistered = false
     private var visualizer: Visualizer? = null
-    private var openingVisualizer: Visualizer? = null
     private var visualizerSession = -1
     private var captureSize = 0
-    private var generation = 0
-    private var lastFrameAt = 0L
+    private var captureDelayMs = 0
+    private var restartAttempts = 0
+    private var suppressed = false
+    private var reportedCaptureFrame = false
+
+    // Main-thread animation and delivery state.
     private val lastDrawn = FloatArray(BAR_COUNT)
     private var targetLevels = FloatArray(BAR_COUNT)
     private var previousAnimationFrame = 0L
     private var animationPosted = false
     private var pendingDelivery: Runnable? = null
-    private var reportedCaptureFrame = false
 
     private val animationFrame = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             animationPosted = false
-            if (visualizer == null) return
+            if (!capturing || !deliverVisible) return
             val elapsedMs = ((frameTimeNanos - previousAnimationFrame) / 1_000_000f).coerceIn(0f, 50f)
             previousAnimationFrame = frameTimeNanos
             var moving = false
@@ -86,58 +110,125 @@ internal class CapsuleRealtimeMediaWave(
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_OFF) stopCapture(null) else reconcile()
+            val screenOff = intent.action == Intent.ACTION_SCREEN_OFF
+            scheduleReconcile(resetRetries = true, releaseNow = screenOff)
         }
     }
 
     private val playbackCallback = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configurations: MutableList<AudioPlaybackConfiguration>?) {
-            reconcile()
+            scheduleReconcile(resetRetries = false, releaseNow = false)
         }
     }
 
     private val watchdog = object : Runnable {
         override fun run() {
-            if (visualizer == null) return
+            if (closed || visualizer == null) return
             if (SystemClock.elapsedRealtime() - lastFrameAt > FRAME_TIMEOUT_MS) {
-                stopCapture("音频采样中断，已恢复系统律动")
+                if (restartAttempts >= MAX_RESTART_ATTEMPTS) {
+                    releaseVisualizer("音频采样中断，已恢复系统律动")
+                    suppressed = true
+                    return
+                }
+                restartAttempts++
+                releaseVisualizer(null)
+                workerHandler.postDelayed(reconcile, RETRY_DELAY_MS)
             } else {
-                main.postDelayed(this, WATCHDOG_INTERVAL_MS)
+                scheduleWatchdog()
             }
         }
     }
 
+    private val reconcile = Runnable { reconcileNow() }
+
     fun update(packageName: String?, enabled: Boolean, playing: Boolean, visible: Boolean) {
+        if (closed) return
         val nextPackage = packageName?.takeIf(String::isNotBlank)
-        val interactive = power?.isInteractive == true && keyguard?.isKeyguardLocked != true
-        val changed = this.packageName != nextPackage || this.enabled != enabled || this.playing != playing ||
-            this.visible != visible || lastInteractive != interactive
-        if (!changed) return
-        if (this.packageName != nextPackage) stopCapture(null)
-        this.packageName = nextPackage
-        this.enabled = enabled
-        this.playing = playing
-        this.visible = visible
-        lastInteractive = interactive
-        reconcile()
+        if (desiredPackage == nextPackage && desiredEnabled == enabled &&
+            desiredPlaying == playing && desiredVisible == visible) return
+        desiredPackage = nextPackage
+        desiredEnabled = enabled
+        desiredPlaying = playing
+        desiredVisible = visible
+        deliverVisible = enabled && playing && visible
+        if (!deliverVisible) clearDelivery()
+        scheduleReconcile(resetRetries = true, releaseNow = false)
     }
 
-    private fun reconcile() {
-        if (audio == null || !enabled) {
-            stopCapture(null)
-            if (registered) runCatching { audio?.unregisterAudioPlaybackCallback(playbackCallback) }
-            registered = false
-            if (screenReceiverRegistered) runCatching { appContext.unregisterReceiver(screenReceiver) }
-            screenReceiverRegistered = false
+    private fun scheduleReconcile(resetRetries: Boolean, releaseNow: Boolean) {
+        if (closed) return
+        workerHandler.removeCallbacks(reconcile)
+        workerHandler.post {
+            if (resetRetries) {
+                restartAttempts = 0
+                suppressed = false
+            }
+            if (releaseNow) {
+                releaseVisualizer(null)
+                return@post
+            }
+            reconcileNow()
+        }
+    }
+
+    private fun reconcileNow() {
+        if (closed) return
+        if (audio == null || !desiredEnabled) {
+            releaseVisualizer(null)
+            unregisterObservers()
             return
         }
+        ensureObservers()
+        if (suppressed) return
+        val interactive = runCatching {
+            power?.isInteractive == true && keyguard?.isKeyguardLocked != true
+        }.getOrDefault(false)
+        val owner = desiredPackage
+        if (!desiredPlaying || !interactive || owner == null) {
+            releaseVisualizer(null)
+            return
+        }
+        val uid = runCatching {
+            uidCache.getOrPut(owner) {
+                appContext.packageManager.getApplicationInfo(owner, 0).uid
+            }
+        }.getOrElse {
+            diagnostics.failure("Resolve media waveform player", it)
+            releaseVisualizer(null)
+            return
+        }
+        val configs = runCatching { audio.activePlaybackConfigurations }.getOrElse {
+            diagnostics.failure("Read media waveform playback sessions", it)
+            releaseVisualizer("无法读取播放器音频，已恢复系统律动")
+            return
+        }
+        val matches = configs.filter { config ->
+            runCatching {
+                playerState.invoke(config) == PLAYER_STATE_STARTED && clientUid.invoke(config) == uid &&
+                    config.audioAttributes.usage == AudioAttributes.USAGE_MEDIA &&
+                    config.audioAttributes.allowedCapturePolicy != AudioAttributes.ALLOW_CAPTURE_BY_NONE
+            }.getOrDefault(false)
+        }
+        val selected = matches.singleOrNull()
+        if (selected == null) {
+            releaseVisualizer(null)
+            return
+        }
+        val id = runCatching { (sessionId.invoke(selected) as Number).toInt() }.getOrDefault(0)
+        if (id <= 0) {
+            releaseVisualizer(null)
+            return
+        }
+        if (visualizerSession != id || visualizer == null) startCapture(id, selected)
+    }
+
+    private fun ensureObservers() {
         if (!registered) {
             try {
-                audio.registerAudioPlaybackCallback(playbackCallback, main)
+                audio?.registerAudioPlaybackCallback(playbackCallback, workerHandler)
                 registered = true
             } catch (failure: RuntimeException) {
                 diagnostics.failure("Register media waveform playback observer", failure)
-                return
             }
         }
         if (!screenReceiverRegistered) {
@@ -152,69 +243,50 @@ internal class CapsuleRealtimeMediaWave(
                 diagnostics.failure("Register media waveform screen observer", failure)
             }
         }
-        if (!playing || !visible || power?.isInteractive != true || keyguard?.isKeyguardLocked == true) {
-            stopCapture(null)
-            return
-        }
-        val owner = packageName ?: run { stopCapture(null); return }
-        val uid = runCatching { uidCache.getOrPut(owner) {
-            appContext.packageManager.getApplicationInfo(owner, 0).uid
-        } }.getOrElse {
-            diagnostics.failure("Resolve media waveform player", it)
-            stopCapture(null)
-            return
-        }
-        val configs = runCatching { audio.activePlaybackConfigurations }.getOrElse {
-            diagnostics.failure("Read media waveform playback sessions", it)
-            stopCapture("无法读取播放器音频，已恢复系统律动")
-            return
-        }
-        val matches = configs.filter { config ->
-            runCatching {
-                playerState.invoke(config) == PLAYER_STATE_STARTED && clientUid.invoke(config) == uid &&
-                    config.audioAttributes.usage == AudioAttributes.USAGE_MEDIA &&
-                    config.audioAttributes.allowedCapturePolicy != AudioAttributes.ALLOW_CAPTURE_BY_NONE
-            }.getOrDefault(false)
-        }
-        val selected = matches.singleOrNull()
-        if (selected == null) {
-            stopCapture(null)
-            return
-        }
-        val id = runCatching { (sessionId.invoke(selected) as Number).toInt() }.getOrDefault(0)
-        if (id <= 0) {
-            stopCapture(null)
-            return
-        }
-        if (visualizerSession != id || visualizer == null) startCapture(id, selected)
+    }
+
+    private fun unregisterObservers() {
+        if (registered) runCatching { audio?.unregisterAudioPlaybackCallback(playbackCallback) }
+        registered = false
+        if (screenReceiverRegistered) runCatching { appContext.unregisterReceiver(screenReceiver) }
+        screenReceiverRegistered = false
     }
 
     private fun startCapture(id: Int, config: AudioPlaybackConfiguration) {
-        stopCapture(null)
+        releaseVisualizer(null, notifyMain = false)
         val ticket = ++generation
+        var created: Visualizer? = null
         try {
-            val created = Visualizer(id)
-            openingVisualizer = created
+            val capture = Visualizer(id)
+            created = capture
             val range = Visualizer.getCaptureSizeRange()
             check(range[0] <= DESIRED_CAPTURE_SIZE && range[1] >= DESIRED_CAPTURE_SIZE) {
                 "Required FFT capture size is unavailable"
             }
             val size = largestPowerOfTwoAtMost(DESIRED_CAPTURE_SIZE)
-            check(created.setCaptureSize(size) == Visualizer.SUCCESS) { "Unsupported FFT capture size" }
+            check(capture.setCaptureSize(size) == Visualizer.SUCCESS) { "Unsupported FFT capture size" }
             val captureRate = minOf(CAPTURE_RATE_MILLIHZ, Visualizer.getMaxCaptureRate())
-            val delay = outputDelay(config)
-            check(created.setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
+            captureDelayMs = outputDelay(config)
+            check(capture.setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
                 override fun onWaveFormDataCapture(visualizer: Visualizer?, waveform: ByteArray?, samplingRate: Int) = Unit
 
                 override fun onFftDataCapture(source: Visualizer?, fft: ByteArray?, samplingRate: Int) {
-                    val captured = fft?.copyOf() ?: return
+                    if (ticket != generation || visualizer !== source || fft == null) return
+                    lastFrameAt = SystemClock.elapsedRealtime()
+                    restartAttempts = 0
+                    if (!deliverVisible) return
+                    val levels = calculate(fft, samplingRate)
+                    if (!reportedCaptureFrame && levels.any { it > 0f }) {
+                        reportedCaptureFrame = true
+                        Log.i(TAG, "Realtime media waveform received a nonzero FFT frame")
+                    }
+                    val delay = captureDelayMs
                     main.post {
-                        if (ticket != generation || this@CapsuleRealtimeMediaWave.visualizer !== source) return@post
-                        val levels = calculate(captured, samplingRate)
+                        if (ticket != generation || !deliverVisible) return@post
                         if (delay == 0) publish(levels) else {
                             pendingDelivery?.let(main::removeCallbacks)
                             val delivery = Runnable {
-                                if (ticket == generation && this@CapsuleRealtimeMediaWave.visualizer === source) publish(levels)
+                                if (ticket == generation && deliverVisible) publish(levels)
                             }
                             pendingDelivery = delivery
                             main.postDelayed(delivery, delay.toLong())
@@ -222,29 +294,27 @@ internal class CapsuleRealtimeMediaWave(
                     }
                 }
             }, captureRate, false, true) == Visualizer.SUCCESS) { "Visualizer listener could not start" }
-            check(created.setEnabled(true) == Visualizer.SUCCESS) { "Visualizer could not start" }
-            visualizer = created
-            openingVisualizer = null
-            captureSize = size
+            check(capture.setEnabled(true) == Visualizer.SUCCESS) { "Visualizer could not start" }
+            visualizer = capture
             visualizerSession = id
+            captureSize = size
             lastFrameAt = SystemClock.elapsedRealtime()
             reportedCaptureFrame = false
-            main.removeCallbacks(watchdog)
-            main.postDelayed(watchdog, WATCHDOG_INTERVAL_MS)
+            capturing = true
+            scheduleWatchdog()
         } catch (failure: RuntimeException) {
             diagnostics.failure("Start media waveform capture", failure)
-            runCatching { openingVisualizer?.release() }
-            openingVisualizer = null
-            stopCapture("播放器不允许音频采样，已恢复系统律动")
+            runCatching { created?.release() }
+            releaseVisualizer("播放器不允许音频采样，已恢复系统律动")
         }
     }
 
+    private fun scheduleWatchdog() {
+        workerHandler.removeCallbacks(watchdog)
+        workerHandler.postDelayed(watchdog, WATCHDOG_INTERVAL_MS)
+    }
+
     private fun publish(raw: FloatArray) {
-        if (!reportedCaptureFrame && raw.any { it > 0f }) {
-            reportedCaptureFrame = true
-            Log.i(TAG, "Realtime media waveform received a nonzero FFT frame")
-        }
-        lastFrameAt = SystemClock.elapsedRealtime()
         pendingDelivery = null
         targetLevels = raw
         if (!animationPosted) {
@@ -252,6 +322,24 @@ internal class CapsuleRealtimeMediaWave(
             animationPosted = true
             Choreographer.getInstance().postFrameCallback(animationFrame)
         }
+    }
+
+    private fun clearDelivery() {
+        if (Looper.myLooper() == main.looper) {
+            finishDelivery()
+        } else {
+            main.post { finishDelivery() }
+        }
+    }
+
+    private fun finishDelivery() {
+        pendingDelivery?.let(main::removeCallbacks)
+        pendingDelivery = null
+        if (animationPosted) Choreographer.getInstance().removeFrameCallback(animationFrame)
+        animationPosted = false
+        lastDrawn.fill(0f)
+        targetLevels = FloatArray(BAR_COUNT)
+        onLevels(null)
     }
 
     private fun calculate(fft: ByteArray, samplingRateMilliHz: Int): FloatArray {
@@ -281,39 +369,40 @@ internal class CapsuleRealtimeMediaWave(
         return if (ids.any { id -> outputs.any { it.id == id && it.type in BLUETOOTH_OUTPUTS } }) BLUETOOTH_DELAY_MS else 0
     }
 
-    private fun stopCapture(message: String?) {
+    private fun releaseVisualizer(message: String?, notifyMain: Boolean = true) {
         generation++
-        pendingDelivery?.let(main::removeCallbacks)
-        pendingDelivery = null
-        main.removeCallbacks(watchdog)
+        workerHandler.removeCallbacks(watchdog)
         val previous = visualizer
+        val hadCapture = capturing
         visualizer = null
-        openingVisualizer = null
         visualizerSession = -1
         captureSize = 0
-        if (animationPosted) Choreographer.getInstance().removeFrameCallback(animationFrame)
-        animationPosted = false
-        lastDrawn.fill(0f)
+        captureDelayMs = 0
+        capturing = false
         if (previous != null) {
             runCatching { previous.enabled = false }
             runCatching { previous.release() }
         }
-        onLevels(null)
+        if (hadCapture && notifyMain) main.post { finishDelivery() }
         if (message != null) diagnostics.note(message)
     }
 
     override fun close() {
-        enabled = false
-        stopCapture(null)
-        if (registered) runCatching { audio?.unregisterAudioPlaybackCallback(playbackCallback) }
-        registered = false
-        if (screenReceiverRegistered) runCatching { appContext.unregisterReceiver(screenReceiver) }
-        screenReceiverRegistered = false
+        if (closed) return
+        closed = true
+        deliverVisible = false
+        clearDelivery()
+        workerHandler.post {
+            releaseVisualizer(null, notifyMain = false)
+            unregisterObservers()
+            worker.quitSafely()
+        }
     }
 
     private fun largestPowerOfTwoAtMost(value: Int): Int = Integer.highestOneBit(value.coerceAtLeast(1))
 
     private companion object {
+        const val TAG = "CapsuleRealtimeWave"
         const val PLAYER_STATE_STARTED = 2
         const val DESIRED_CAPTURE_SIZE = 1024
         const val CAPTURE_RATE_MILLIHZ = 12_500
@@ -322,6 +411,8 @@ internal class CapsuleRealtimeMediaWave(
         const val BLUETOOTH_DELAY_MS = 60
         const val WATCHDOG_INTERVAL_MS = 250L
         const val FRAME_TIMEOUT_MS = 750L
+        const val RETRY_DELAY_MS = 1_500L
+        const val MAX_RESTART_ATTEMPTS = 3
         const val BAR_COUNT = 6
         val BAND_EDGES = intArrayOf(40, 125, 315, 800, 2_000, 5_000, 16_000)
         val BLUETOOTH_OUTPUTS = setOf(
