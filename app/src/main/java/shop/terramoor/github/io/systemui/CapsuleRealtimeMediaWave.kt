@@ -73,6 +73,8 @@ internal class CapsuleRealtimeMediaWave(
     private var restartAttempts = 0
     private var suppressed = false
     private var reportedCaptureFrame = false
+    private var signalSeen = false
+    private var captureStartedAt = 0L
 
     // Main-thread animation and delivery state.
     private val lastDrawn = FloatArray(BAR_COUNT)
@@ -124,7 +126,13 @@ internal class CapsuleRealtimeMediaWave(
     private val watchdog = object : Runnable {
         override fun run() {
             if (closed || visualizer == null) return
-            if (SystemClock.elapsedRealtime() - lastFrameAt > FRAME_TIMEOUT_MS) {
+            val now = SystemClock.elapsedRealtime()
+            if (!signalSeen && now - captureStartedAt >= SIGNAL_GRACE_MS) {
+                releaseVisualizer("未获取到有效音频数据，已回退系统律动")
+                suppressed = true
+                return
+            }
+            if (now - lastFrameAt > FRAME_TIMEOUT_MS) {
                 if (restartAttempts >= MAX_RESTART_ATTEMPTS) {
                     releaseVisualizer("音频采样中断，已恢复系统律动")
                     suppressed = true
@@ -144,15 +152,21 @@ internal class CapsuleRealtimeMediaWave(
     fun update(packageName: String?, enabled: Boolean, playing: Boolean, visible: Boolean) {
         if (closed) return
         val nextPackage = packageName?.takeIf(String::isNotBlank)
-        if (desiredPackage == nextPackage && desiredEnabled == enabled &&
-            desiredPlaying == playing && desiredVisible == visible) return
+        val stateChanged = desiredPackage != nextPackage || desiredEnabled != enabled ||
+            desiredPlaying != playing
+        val visibleChanged = desiredVisible != visible
+        if (!stateChanged && !visibleChanged) return
         desiredPackage = nextPackage
         desiredEnabled = enabled
         desiredPlaying = playing
         desiredVisible = visible
-        deliverVisible = enabled && playing && visible
-        if (!deliverVisible) clearDelivery()
-        scheduleReconcile(resetRetries = true, releaseNow = false)
+        val deliver = enabled && playing && visible
+        if (deliver != deliverVisible) {
+            deliverVisible = deliver
+            if (!deliver) clearDelivery()
+        }
+        // Show/hide transitions only gate frame delivery; they must not restart the capture.
+        if (stateChanged) scheduleReconcile(resetRetries = true, releaseNow = false)
     }
 
     private fun scheduleReconcile(resetRetries: Boolean, releaseNow: Boolean) {
@@ -274,12 +288,15 @@ internal class CapsuleRealtimeMediaWave(
                     if (ticket != generation || visualizer !== source || fft == null) return
                     lastFrameAt = SystemClock.elapsedRealtime()
                     restartAttempts = 0
-                    if (!deliverVisible) return
                     val levels = calculate(fft, samplingRate)
-                    if (!reportedCaptureFrame && levels.any { it > 0f }) {
-                        reportedCaptureFrame = true
-                        Log.i(TAG, "Realtime media waveform received a nonzero FFT frame")
+                    if (!signalSeen && levels.any { it > 0f }) {
+                        signalSeen = true
+                        if (!reportedCaptureFrame) {
+                            reportedCaptureFrame = true
+                            Log.i(TAG, "Realtime media waveform received a nonzero FFT frame")
+                        }
                     }
+                    if (!deliverVisible) return
                     val delay = captureDelayMs
                     main.post {
                         if (ticket != generation || !deliverVisible) return@post
@@ -300,6 +317,8 @@ internal class CapsuleRealtimeMediaWave(
             captureSize = size
             lastFrameAt = SystemClock.elapsedRealtime()
             reportedCaptureFrame = false
+            signalSeen = false
+            captureStartedAt = SystemClock.elapsedRealtime()
             capturing = true
             scheduleWatchdog()
         } catch (failure: RuntimeException) {
@@ -411,6 +430,7 @@ internal class CapsuleRealtimeMediaWave(
         const val BLUETOOTH_DELAY_MS = 60
         const val WATCHDOG_INTERVAL_MS = 250L
         const val FRAME_TIMEOUT_MS = 750L
+        const val SIGNAL_GRACE_MS = 3_000L
         const val RETRY_DELAY_MS = 1_500L
         const val MAX_RESTART_ATTEMPTS = 3
         const val BAR_COUNT = 6
