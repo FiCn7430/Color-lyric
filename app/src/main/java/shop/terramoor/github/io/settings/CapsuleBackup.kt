@@ -24,7 +24,6 @@ internal object CapsuleBackup {
             .put(CapsuleSettings.JAPANESE_LYRIC_FONT, settings.japaneseLyricFont)
             .put(CapsuleSettings.CAMERA_WORD_AVOIDANCE, settings.cameraWordAvoidance)
             .put(CapsuleSettings.INTRO_DOTS, settings.introDots)
-            .put(CapsuleSettings.INTRO_COUNTDOWN_RING, settings.introCountdownRing)
             .put(CapsuleSettings.NATIVE_MEDIA_PACKAGES, settings.nativeMediaPackages.sorted().joinToString(","))
             .put(CapsuleSettings.MISSING_PRONUNCIATION_MODE, settings.missingPronunciationMode.name)
             .put(CapsuleSettings.MISSING_TRANSLATION_MODE, settings.missingTranslationMode.name)
@@ -107,7 +106,6 @@ internal object CapsuleBackup {
             japaneseLyricFont = version >= 15 && flag(CapsuleSettings.JAPANESE_LYRIC_FONT),
             cameraWordAvoidance = version >= 13 && flag(CapsuleSettings.CAMERA_WORD_AVOIDANCE),
             introDots = version >= 13 && flag(CapsuleSettings.INTRO_DOTS),
-            introCountdownRing = data.opt(CapsuleSettings.INTRO_COUNTDOWN_RING) as? Boolean ?: true,
             nativeMediaPackages = decodeNativeMediaPackages(data.optString(CapsuleSettings.NATIVE_MEDIA_PACKAGES)),
             missingPronunciationMode = MissingTranslationMode.entries.firstOrNull {
                 it.name == data.optString(CapsuleSettings.MISSING_PRONUNCIATION_MODE)
@@ -172,7 +170,6 @@ internal fun SharedPreferences.Editor.writeLyricSettings(settings: CapsuleSettin
     putBoolean(CapsuleSettings.JAPANESE_LYRIC_FONT, settings.japaneseLyricFont)
     putBoolean(CapsuleSettings.CAMERA_WORD_AVOIDANCE, settings.cameraWordAvoidance)
     putBoolean(CapsuleSettings.INTRO_DOTS, settings.introDots)
-    putBoolean(CapsuleSettings.INTRO_COUNTDOWN_RING, settings.introCountdownRing)
     putString(CapsuleSettings.NATIVE_MEDIA_PACKAGES, settings.nativeMediaPackages.sorted().joinToString(","))
     putString(CapsuleSettings.MISSING_PRONUNCIATION_MODE, settings.missingPronunciationMode.name)
     putString(CapsuleSettings.MISSING_TRANSLATION_MODE, settings.missingTranslationMode.name)

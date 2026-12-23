@@ -230,8 +230,6 @@
     <string name="custom_lyric_font_failed">无法使用该字体，请选择有效的 TTF 或 OTF 文件</string>
     <string name="lyric_bold">粗体字</string>
     <string name="lyric_intro_dots">前奏倒计时动画</string>
-    <string name="intro_countdown_ring">前奏倒计时进度环</string>
-    <string name="intro_countdown_ring_summary">在等待歌词倒计时期间，于歌曲封面外圈显示剩余时间进度。</string>
     <string name="lyric_intro_dots_summary">会自动尝试过滤前奏期间的歌曲信息</string>
     <string name="section_motion">逐句切换动效</string>
     <string name="motion_none">直接切换</string>

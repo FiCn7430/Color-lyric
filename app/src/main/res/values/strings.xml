@@ -232,8 +232,6 @@
     <string name="custom_lyric_font_failed" tools:ignore="MissingTranslation">Could not use this font. Choose a valid TTF or OTF file.</string>
     <string name="lyric_bold" tools:ignore="MissingTranslation">Bold text</string>
     <string name="lyric_intro_dots">Intro countdown animation</string>
-    <string name="intro_countdown_ring" tools:ignore="MissingTranslation">Intro countdown ring</string>
-    <string name="intro_countdown_ring_summary" tools:ignore="MissingTranslation">Show the remaining time as a ring around the song artwork during the countdown.</string>
     <string name="lyric_intro_dots_summary">Automatically tries to filter out song information during the intro</string>
     <string name="section_motion">Line transition</string>
     <string name="motion_none">Instant</string>
