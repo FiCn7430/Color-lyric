@@ -37,6 +37,12 @@ internal class CapsuleLabels(
     private val capsule = target.capsule
     private val waveformBounds = RectF()
     private val waveformPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val countdownRingRect = RectF()
+    private val countdownRingTrackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val countdownRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
     private val hdrWindow = CapsuleHdrWindow(capsule)
     private val density = capsule.resources.displayMetrics.density
     private val japaneseFont: JapaneseLyricFont = JapaneseLyricFont(capsule.context, modulePackage, onFontFailure) {
@@ -544,6 +550,7 @@ internal class CapsuleLabels(
                 }
                 delay
             } else drawLyrics(blendLyricInks(inkLayers))
+            drawCountdownRing(canvas, line, settings, position)
             val widthDelay = viewportPosition?.let { sampledPosition ->
                 line.countdown?.let { interludeWidthRedrawDelay(it, sampledPosition) }
             }
@@ -686,6 +693,48 @@ internal class CapsuleLabels(
             val top = centerY - height / 2f
             val radius = minOf(barWidth, height) / 2f
             canvas.drawRoundRect(left, top, left + barWidth, top + height, radius, radius, waveformPaint)
+        }
+    }
+
+    private fun artworkBoundsInCapsule(): Boolean {
+        val artwork = target.artwork
+        if (artwork.width <= 0 || artwork.height <= 0) return false
+        countdownRingRect.set(0f, 0f, artwork.width.toFloat(), artwork.height.toFloat())
+        var child = artwork
+        while (child !== capsule) {
+            val parent = child.parent as? View ?: return false
+            if (!child.matrix.isIdentity) child.matrix.mapRect(countdownRingRect)
+            countdownRingRect.offset((child.left - parent.scrollX).toFloat(), (child.top - parent.scrollY).toFloat())
+            child = parent
+        }
+        return !countdownRingRect.isEmpty && countdownRingRect.right > countdownRingRect.left
+    }
+
+    /** Shows the remaining countdown time as a ring on the song artwork circle. */
+    private fun drawCountdownRing(canvas: Canvas, line: LyricFrame, settings: CapsuleSettings, position: Long) {
+        val countdown = line.countdown ?: return
+        if (!settings.introCountdownRing || !settings.showCover) return
+        if (position < countdown.startMs || position >= countdown.endMs) return
+        if (!target.artwork.isShown || !artworkBoundsInCapsule()) return
+        val radius = minOf(countdownRingRect.width(), countdownRingRect.height()) / 2f
+        if (radius <= 0f) return
+        val stroke = (2f * density).coerceAtMost(radius * 0.5f).coerceAtLeast(1f)
+        val ringRadius = radius - stroke / 2f
+        if (ringRadius <= 0f) return
+        val cx = countdownRingRect.centerX()
+        val cy = countdownRingRect.centerY()
+        val duration = (countdown.endMs - countdown.startMs).toFloat()
+        if (duration <= 0f) return
+        val remaining = ((countdown.endMs - position) / duration).coerceIn(0f, 1f)
+        val rgb = ink.first and 0x00FFFFFF
+        countdownRingTrackPaint.strokeWidth = stroke
+        countdownRingTrackPaint.color = (0x33 shl 24) or rgb
+        countdownRingPaint.strokeWidth = stroke
+        countdownRingPaint.color = (0xF0 shl 24) or rgb
+        canvas.drawCircle(cx, cy, ringRadius, countdownRingTrackPaint)
+        if (remaining > 0f) {
+            countdownRingRect.set(cx - ringRadius, cy - ringRadius, cx + ringRadius, cy + ringRadius)
+            canvas.drawArc(countdownRingRect, -90f, 360f * remaining, false, countdownRingPaint)
         }
     }
 

@@ -8,6 +8,13 @@
 - 内容：只写功能行为、处理边界和用户可见结果。
 - 代码：每项末尾写对应源码路径和行号。
 
+## 前奏倒计时封面进度环（2026-12-23）
+
+- 等待歌词的倒计时期间，在歌曲封面圆形区域画一圈进度环：从顶部顺时针画出剩余时间对应的比例，随倒计时推进逐渐缩短，底部保留一圈低透明度轨道。
+- 进度环与当前歌词着色保持一致，线宽 2dp，画在封面圆内缘并受胶囊裁剪；关闭封面显示或关闭该开关时不绘制。
+- 设置「调整 → 播放」新增「前奏倒计时进度环」开关，默认开启；设置读写与备份包含该字段，旧备份缺失时按开启处理。
+- 代码：`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleLabels.kt:553`、`:714`，`app/src/main/java/shop/terramoor/github/io/settings/CapsuleSettings.kt:74`、`:201`，`app/src/main/java/shop/terramoor/github/io/settings/TuningPage.kt:489`。
+
 ## 锁屏不再重挂采样器（2026-12-23）
 
 - 锁屏、解锁和熄屏不再释放或重建音频采样效果器，只停止律动帧的投递与绘制，避免挂摘效果器造成播放短暂停滞。
