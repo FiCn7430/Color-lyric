@@ -288,9 +288,11 @@ internal class CapsuleRuntime(
     private fun updateRealtimeMediaWave() {
         val binding = labels
         val controller = session?.controller
-        val active = settings.enabled && settings.showWaveform && settings.realtimeMediaWave &&
-            !mediaOwnerBlocked && closingMedia == null
-        binding?.setRealtimeWavePaused(active && session?.isPaused == true)
+        val showWave = settings.enabled && settings.showWaveform && !mediaOwnerBlocked && closingMedia == null
+        val active = showWave && settings.realtimeMediaWave
+        val visible = binding?.target?.capsule?.isShown == true && !binding.hasNativeReturn &&
+            !binding.hasNativeTakeover && !binding.nativeWhilePaused
+        binding?.setWaveformState(showWave, session?.isPlaying == true, session?.isPaused == true, visible)
         if (!active) {
             realtimeMediaWave?.update(null, false, false, false)
             return
@@ -300,8 +302,6 @@ internal class CapsuleRuntime(
             realtimeMediaWave?.update(null, false, false, false)
             return
         }
-        val visible = binding?.target?.capsule?.isShown == true && !binding.hasNativeReturn &&
-            !binding.hasNativeTakeover && !binding.nativeWhilePaused
         try {
             val wave = realtimeMediaWave ?: CapsuleRealtimeMediaWave(context, main, { levels ->
                 labels?.updateRealtimeWave(levels)
@@ -1591,7 +1591,7 @@ internal class CapsuleRuntime(
         main.removeCallbacks(noLyricsCheck)
         val current = session
         session = null
-        labels?.setRealtimeWavePaused(false)
+        labels?.setWaveformState(false, false, false, false)
         realtimeMediaWave?.update(packageName = null, enabled = false, playing = false, visible = false)
         current?.cancelMetadataExpiry()
         updatePauseOwner()

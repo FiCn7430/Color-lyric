@@ -128,13 +128,13 @@ internal class CapsuleRealtimeMediaWave(
             if (closed || visualizer == null) return
             val now = SystemClock.elapsedRealtime()
             if (!signalSeen && now - captureStartedAt >= SIGNAL_GRACE_MS) {
-                releaseVisualizer("未获取到有效音频数据，已回退系统律动")
+                releaseVisualizer("未获取到有效音频数据，已切换内置律动")
                 suppressed = true
                 return
             }
             if (now - lastFrameAt > FRAME_TIMEOUT_MS) {
                 if (restartAttempts >= MAX_RESTART_ATTEMPTS) {
-                    releaseVisualizer("音频采样中断，已恢复系统律动")
+                    releaseVisualizer("音频采样中断，已切换内置律动")
                     suppressed = true
                     return
                 }
@@ -213,7 +213,7 @@ internal class CapsuleRealtimeMediaWave(
         }
         val configs = runCatching { audio.activePlaybackConfigurations }.getOrElse {
             diagnostics.failure("Read media waveform playback sessions", it)
-            releaseVisualizer("无法读取播放器音频，已恢复系统律动")
+            releaseVisualizer("无法读取播放器音频，已切换内置律动")
             return
         }
         val matches = configs.filter { config ->
@@ -324,7 +324,7 @@ internal class CapsuleRealtimeMediaWave(
         } catch (failure: RuntimeException) {
             diagnostics.failure("Start media waveform capture", failure)
             runCatching { created?.release() }
-            releaseVisualizer("播放器不允许音频采样，已恢复系统律动")
+            releaseVisualizer("播放器不允许音频采样，已切换内置律动")
         }
     }
 
