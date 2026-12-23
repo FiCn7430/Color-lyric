@@ -295,7 +295,7 @@ class TerraMoorModule : XposedModule() {
                     val restore = chain.thisObject?.let(runtime::prepareNativeForegroundDraw)
                     try {
                         val result = chain.proceed()
-                        runtime.drawCountdownOverlay(chain.args.firstOrNull() as? Canvas)
+                        (chain.args.firstOrNull() as? Canvas)?.let(runtime::drawCountdownOverlay)
                         chain.thisObject?.let { runtime.updateNativeBorderShadow(it, restore != null) }
                         result
                     } finally {
