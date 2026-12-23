@@ -498,15 +498,13 @@ internal fun TuningCategoryPage(
                             )
                         }
                         expandableRow("introCountdownRing", settings.introDots, showDivider = true) {
-                            item {
-                                TactileSwitchPreference(
-                                    checked = settings.introCountdownRing,
-                                    onCheckedChange = { app.set(CapsuleSettings.INTRO_COUNTDOWN_RING, it) },
-                                    title = stringResource(R.string.intro_countdown_ring),
-                                    summary = stringResource(R.string.intro_countdown_ring_summary),
-                                    enabled = ready,
-                                )
-                            }
+                            TactileSwitchPreference(
+                                checked = settings.introCountdownRing,
+                                onCheckedChange = { app.set(CapsuleSettings.INTRO_COUNTDOWN_RING, it) },
+                                title = stringResource(R.string.intro_countdown_ring),
+                                summary = stringResource(R.string.intro_countdown_ring_summary),
+                                enabled = ready,
+                            )
                         }
                         val motionOptions = listOf(
                             LineMotion.NONE to R.string.motion_none,
