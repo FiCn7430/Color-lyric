@@ -18,8 +18,8 @@ import kotlin.math.sqrt
 /**
  * Captures only the selected player's permitted audio session.
  *
- * The Visualizer stays attached to the selected player for as long as the player keeps that
- * session, so show/hide transitions, lock/unlock and playback pause/resume only gate frame
+ * The capture lifecycle is independent from capsule visibility and screen state: one Visualizer
+ * stays attached to the playing session, and show/hide transitions and lock/unlock only gate frame
  * delivery. Attaching or detaching the audio effect on those transitions could briefly stall the
  * player's audio. All audio framework calls run on a dedicated looper instead of the SystemUI
  * main thread.
@@ -110,11 +110,6 @@ internal class CapsuleRealtimeMediaWave(
     private val watchdog = object : Runnable {
         override fun run() {
             if (closed || visualizer == null) return
-            if (!desiredPlaying) {
-                // Paused: the capture stays attached but produces no audio, so skip the frame checks.
-                scheduleWatchdog()
-                return
-            }
             val now = SystemClock.elapsedRealtime()
             if (!signalSeen && now - captureStartedAt >= SIGNAL_GRACE_MS) {
                 releaseVisualizer("未获取到有效音频数据，已切换内置律动")
@@ -141,10 +136,10 @@ internal class CapsuleRealtimeMediaWave(
     fun update(packageName: String?, enabled: Boolean, playing: Boolean, visible: Boolean) {
         if (closed) return
         val nextPackage = packageName?.takeIf(String::isNotBlank)
-        val stateChanged = desiredPackage != nextPackage || desiredEnabled != enabled
-        val playingChanged = desiredPlaying != playing
+        val stateChanged = desiredPackage != nextPackage || desiredEnabled != enabled ||
+            desiredPlaying != playing
         val visibleChanged = desiredVisible != visible
-        if (!stateChanged && !playingChanged && !visibleChanged) return
+        if (!stateChanged && !visibleChanged) return
         desiredPackage = nextPackage
         desiredEnabled = enabled
         desiredPlaying = playing
@@ -154,16 +149,8 @@ internal class CapsuleRealtimeMediaWave(
             deliverVisible = deliver
             if (!deliver) clearDelivery()
         }
-        // Visibility, screen state and pause only gate frame delivery; they must not touch the capture.
+        // Show/hide transitions only gate frame delivery; they must not restart the capture.
         if (stateChanged) scheduleReconcile(resetRetries = true)
-        else if (playingChanged && playing) {
-            workerHandler.post {
-                lastFrameAt = SystemClock.elapsedRealtime()
-                captureStartedAt = lastFrameAt
-                restartAttempts = 0
-                scheduleWatchdog()
-            }
-        }
     }
 
     private fun scheduleReconcile(resetRetries: Boolean) {
@@ -188,7 +175,7 @@ internal class CapsuleRealtimeMediaWave(
         ensureObservers()
         if (suppressed) return
         val owner = desiredPackage
-        if (owner == null) {
+        if (!desiredPlaying || owner == null) {
             releaseVisualizer(null)
             return
         }
@@ -208,9 +195,7 @@ internal class CapsuleRealtimeMediaWave(
         }
         val matches = configs.filter { config ->
             runCatching {
-                val state = playerState.invoke(config) as? Int
-                (state == PLAYER_STATE_STARTED || state == PLAYER_STATE_PAUSED) &&
-                    clientUid.invoke(config) == uid &&
+                playerState.invoke(config) == PLAYER_STATE_STARTED && clientUid.invoke(config) == uid &&
                     config.audioAttributes.usage == AudioAttributes.USAGE_MEDIA &&
                     config.audioAttributes.allowedCapturePolicy != AudioAttributes.ALLOW_CAPTURE_BY_NONE
             }.getOrDefault(false)
@@ -401,7 +386,6 @@ internal class CapsuleRealtimeMediaWave(
     private companion object {
         const val TAG = "CapsuleRealtimeWave"
         const val PLAYER_STATE_STARTED = 2
-        const val PLAYER_STATE_PAUSED = 3
         const val DESIRED_CAPTURE_SIZE = 1024
         const val CAPTURE_RATE_MILLIHZ = 12_500
         const val ATTACK_MS = 45f
