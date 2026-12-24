@@ -111,6 +111,18 @@ internal class CapsuleRuntime(
     private val connect = Runnable { protect("Preferences reconnect", ::loadPreferences) }
     private val retryMedia = Runnable { protect("Media handoff") { readMedia(); postRefresh() } }
     private val noLyricsCheck = Runnable { protect("No lyrics restore") { render() } }
+    private var pauseRestorePending = false
+    private val restorePausedNative = Runnable {
+        pauseRestorePending = false
+        protect("Paused capsule restore") {
+            val binding = labels ?: return@protect
+            val watch = session ?: return@protect
+            if (settings.enabled && settings.pauseBehavior == PauseBehavior.RESTORE_NATIVE &&
+                watch.isPaused && !binding.nativeWhilePaused) {
+                restoreNativeCapsule(binding, "Using native media capsule while paused")
+            }
+        }
+    }
     private val finishDisabledObservation = Runnable {
         if (!settings.enabled) protect("Disable lyrics") { stopObservation() }
     }
@@ -1365,8 +1377,17 @@ internal class CapsuleRuntime(
         renderedShown = shown
         updateRealtimeMediaWave()
         if (watch.isPaused && settings.pauseBehavior == PauseBehavior.RESTORE_NATIVE) {
-            restoreNativeCapsule(binding, "Using native media capsule while paused")
+            // A track gap briefly reports PAUSED before the next track starts. Wait a moment
+            // before handing the capsule back to the system so the gap does not resize it.
+            if (!binding.nativeWhilePaused && !pauseRestorePending) {
+                pauseRestorePending = true
+                main.postDelayed(restorePausedNative, PAUSE_RESTORE_DELAY_MS)
+            }
             return
+        }
+        if (pauseRestorePending) {
+            pauseRestorePending = false
+            main.removeCallbacks(restorePausedNative)
         }
         val tintEnabled = settings.lyricTintEnabled
         val artwork = watch.artworkSource(candidate.artwork, binding.target.artwork)
@@ -1566,6 +1587,10 @@ internal class CapsuleRuntime(
     private fun clearLabels() {
         closingMedia = null
         main.removeCallbacks(closeMediaTimeout)
+        if (pauseRestorePending) {
+            pauseRestorePending = false
+            main.removeCallbacks(restorePausedNative)
+        }
         borderShadow?.detach()
         borderShadow = null
         interludeHandoffPendingUntil = null
@@ -1602,6 +1627,10 @@ internal class CapsuleRuntime(
         interludeHandoffPendingUntil = null
         setLyricTick(null)
         main.removeCallbacks(noLyricsCheck)
+        if (pauseRestorePending) {
+            pauseRestorePending = false
+            main.removeCallbacks(restorePausedNative)
+        }
         val current = session
         session = null
         labels?.setWaveformState(false, false, false, false)
@@ -2034,6 +2063,7 @@ internal class CapsuleRuntime(
 
     private companion object {
         const val MEDIA_HANDOFF_MS = 300L
+        const val PAUSE_RESTORE_DELAY_MS = 500L
         const val MEDIA_CLOSE_LAYOUT_TIMEOUT_MS = 750L
         const val METADATA_GRACE_MS = 750L
         /** How long a new track may wait for timed lyrics before the capsule goes back to the system. */
