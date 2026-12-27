@@ -20,7 +20,7 @@ import shop.terramoor.github.io.diagnostics.DiagnosticLog
 import kotlin.math.ceil
 import kotlin.math.sqrt
 
-/** Samples the verified player's audio session and keeps the native bars on capture failure. */
+/** Samples the verified player's audio session; failures fall back to the module's built-in bars. */
 internal class CapsuleRealtimeMediaWave(
     context: Context,
     private val main: Handler,
@@ -255,7 +255,7 @@ internal class CapsuleRealtimeMediaWave(
         } catch (failure: RuntimeException) {
             runCatching { opening?.release() }
             diagnostics.failure("Start media waveform capture", failure)
-            diagnostics.note("播放器音频采样无法启动，已恢复系统律动")
+            diagnostics.note("播放器音频采样无法启动，已切换内置律动")
         }
     }
 
@@ -295,7 +295,7 @@ internal class CapsuleRealtimeMediaWave(
             // Recreating an insert effect during playback can disrupt audio output.
             source.pollingFailed = true
             suspendReads()
-            diagnostics.note("音频采样中断，已恢复系统律动")
+            diagnostics.note("音频采样中断，已切换内置律动")
         }
         scheduleRead()
     }
