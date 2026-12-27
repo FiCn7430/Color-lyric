@@ -288,11 +288,11 @@ internal class CapsuleRuntime(
     private fun updateRealtimeMediaWave() {
         val binding = labels
         val controller = session?.controller
-        val active = settings.enabled && settings.showWaveform && settings.realtimeMediaWave && !mediaOwnerBlocked
-        val owned = settings.enabled && settings.showWaveform && !mediaOwnerBlocked && closingMedia == null
-        val visible = closingMedia == null && binding?.target?.capsule?.isShown == true && !binding.hasNativeReturn &&
+        val showWave = settings.enabled && settings.showWaveform && !mediaOwnerBlocked && closingMedia == null
+        val active = showWave && settings.realtimeMediaWave
+        val visible = binding?.target?.capsule?.isShown == true && !binding.hasNativeReturn &&
             !binding.hasNativeTakeover && !binding.nativeWhilePaused
-        binding?.setWaveformState(owned, session?.isPlaying == true, active && session?.isPaused == true, visible)
+        binding?.setWaveformState(showWave, session?.isPlaying == true, session?.isPaused == true, visible)
         if (!active) {
             realtimeMediaWave?.update(null, false, false, false)
             return
@@ -519,6 +519,7 @@ internal class CapsuleRuntime(
 
     fun hostDetached(instance: Any) = onMain("Capsule detach") {
         if (hostView === host.view(instance)) {
+            realtimeMediaWave?.update(null, false, false, false)
             stopObservation(releaseMedia = false)
             hostView = null
             trace("host", "DETACHED")
@@ -1580,7 +1581,14 @@ internal class CapsuleRuntime(
         val binding = labels
         labels = null
         boundsAnimationBinding = null
-        if (realtimeMediaWave != null) updateRealtimeMediaWave()
+        // Hiding the capsule only pauses frame delivery; the capture stays attached to the
+        // playing session until the session ends or the player, settings or playback change.
+        realtimeMediaWave?.update(
+            packageName = session?.controller?.packageName,
+            enabled = settings.enabled && settings.showWaveform && settings.realtimeMediaWave,
+            playing = session?.isPlaying == true,
+            visible = false,
+        )
         if (binding != null) {
             binding.close()
             diagnostics.note("Native capsule content restored and labels released")
