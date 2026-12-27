@@ -103,6 +103,10 @@ internal class CapsuleRealtimeMediaWave(
         override fun onReceive(context: Context, intent: Intent) {
             screenOff = intent.action == Intent.ACTION_SCREEN_OFF
             applyRequest(refreshPlayback = true)
+            val handler = worker ?: return
+            handler.removeCallbacks(recheckScreen)
+            // Keyguard state settles a little after USER_PRESENT, so check again once it has.
+            if (!screenOff) handler.postDelayed(recheckScreen, UNLOCK_SETTLE_MS)
         }
     }
 
@@ -113,6 +117,7 @@ internal class CapsuleRealtimeMediaWave(
     }
 
     private val updateRequest = Runnable { applyRequest(refreshPlayback = false) }
+    private val recheckScreen = Runnable { applyRequest(refreshPlayback = true) }
     private val readFft = Runnable { readFrame() }
     private var pendingDelivery: Runnable? = null
 
@@ -187,11 +192,9 @@ internal class CapsuleRealtimeMediaWave(
     }
 
     private fun reconcilePlayback(next: Request) {
-        if (screenOff || power?.isInteractive != true || keyguard?.isKeyguardLocked == true) {
-            stopCapture()
-            attemptedSession = null
-            return
-        }
+        // Locking, screen-off and hiding the capsule only gate frame reads. The effect stays attached
+        // to the playing session, because detaching it during playback can briefly stall the player.
+        val locked = screenOff || power?.isInteractive != true || keyguard?.isKeyguardLocked == true
         val owner = next.owner ?: return
         val uid = runCatching { uidCache.getOrPut(owner) {
             appContext.packageManager.getApplicationInfo(owner, 0).uid
@@ -218,6 +221,10 @@ internal class CapsuleRealtimeMediaWave(
             }.getOrNull()
         }
         if (capture != null && players.none { it.id == capture?.id }) stopCapture()
+        if (locked) {
+            suspendReads()
+            return
+        }
 
         val selected = players.singleOrNull { it.state == PLAYER_STATE_STARTED }
         if (!next.playing || selected == null) {
@@ -390,6 +397,7 @@ internal class CapsuleRealtimeMediaWave(
         const val RELEASE_MS = 105f
         const val BLUETOOTH_DELAY_MS = 60
         const val FRAME_TIMEOUT_MS = 750L
+        const val UNLOCK_SETTLE_MS = 600L
         const val BAR_COUNT = 6
         val BAND_EDGES = intArrayOf(40, 125, 315, 800, 2_000, 5_000, 16_000)
         val BLUETOOTH_OUTPUTS = setOf(
