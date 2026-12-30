@@ -20,6 +20,11 @@
 - 媒体实时律动开启且采样可用时由 FFT 频段驱动柱高；未开启、采样不可用或采样中断时循环与 OEM 30fps 音频动画一致的 61 帧（2.033 秒）平滑插值，暂停时停在最小柱高。歌词更新只重绘模块自绘内容，不再触发系统律动重绘。
 - 实时律动使用 Visualizer 数据回调（12.5Hz，上限取系统最大采样率），采样效果器持续挂在当前播放会话上；流体云显示与隐藏、锁屏与解锁只控制帧投递，不摘挂效果器，避免挂摘效果器造成高码率音频播放停滞。3 秒未收到有效数据或看门狗重试耗尽才释放并切换内置律动，播放器、播放状态或开关变化时重新采样。
 - 代码：`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleLabels.kt:606`、`:620`、`:637`、`:650`、`:781`，`CapsuleRuntime.kt:288`，`CapsuleRealtimeMediaWave.kt:136`、`:168`、`:232`、`:354`。真机验证通过。
+## 星流冲突检测（2026-12-30）
+
+- 首次打开应用时，在支持读取应用列表授权的系统上申请权限。检测到已安装星流时，显示红色拦截提示；长按「我知道了」并获得震动反馈后，会记住确认结果，允许星流共存时继续使用。
+- 自助排查未发现星流时，提示「暂无异常，如有需要请加群求助」；权限不足时提示授权后重试。
+- 代码：`app/src/main/java/shop/terramoor/github/io/settings/SettingsActivity.kt:135`、`app/src/main/java/shop/terramoor/github/io/settings/SettingsDialog.kt:28`。
 
 ## 间奏倒计时、实时律动与 ColorOS 15 提示（2026-12-23）
 

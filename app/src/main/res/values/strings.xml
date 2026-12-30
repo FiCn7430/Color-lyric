@@ -120,6 +120,9 @@
     <string name="section_cos16_compat">ColorOS 16 compatibility</string>
     <string name="cos15_unsupported_title" tools:ignore="MissingTranslation">ColorOS 15 is incompatible</string>
     <string name="cos15_unsupported_summary" tools:ignore="MissingTranslation">Color lyric supports ColorOS 16 and 17. Upgrade your system to use this module.</string>
+    <string name="astraflow_unsupported_title" tools:ignore="MissingTranslation">AstraFlow detected</string>
+    <string name="astraflow_unsupported_summary" tools:ignore="MissingTranslation">AstraFlow conflicts with Color lyric. Uninstall it to use the module, or long-press the button below to continue with both installed.</string>
+    <string name="astraflow_acknowledge" tools:ignore="MissingTranslation">I understand</string>
     <string name="cos16_live_alerts_collapse_title">Prevent capsule auto-collapse (5 min)</string>
     <string name="cos16_live_alerts_collapse_summary">Open ColorOS Live Alerts settings to disable automatic shrinking after 5 minutes</string>
     <string name="cos16_open_live_alerts_fallback">Open Settings → Notifications &amp; Quick Settings → Live Alerts</string>
@@ -297,6 +300,8 @@
     <string name="troubleshoot">Troubleshoot</string>
     <string name="troubleshoot_astraflow_installed">AstraFlow is installed. Disable the AstraFlow module in LSPosed, then try again.</string>
     <string name="troubleshoot_send_log">AstraFlow was not found. Export a diagnostic log and send it to QQ group %1$s for help.</string>
+    <string name="troubleshoot_no_issue" tools:ignore="MissingTranslation">No issues found. Join the QQ group for help if needed.</string>
+    <string name="troubleshoot_app_list_unavailable" tools:ignore="MissingTranslation">Could not check installed apps. Allow app list access in system settings and try again.</string>
     <string name="lyrics_hub_apple_account" tools:ignore="MissingTranslation">Apple Music account</string>
     <string name="lyrics_hub_login_action" tools:ignore="MissingTranslation">Sign in</string>
     <string name="lyrics_hub_relogin" tools:ignore="MissingTranslation">Sign in again</string>
