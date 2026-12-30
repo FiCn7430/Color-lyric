@@ -9,8 +9,10 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.content.pm.PermissionInfo
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -130,12 +132,25 @@ class SettingsActivity : ComponentActivity() {
     private var restartBusy by mutableStateOf(false)
     private var updateResult by mutableStateOf<GitHubUpdates.Result>(GitHubUpdates.Result.Idle)
     private val onboarding by lazy { getSharedPreferences("onboarding", MODE_PRIVATE) }
+    private var astraFlowInstalled by mutableStateOf<Boolean?>(null)
+    private var astraFlowOverrideAccepted by mutableStateOf(false)
+    private val appListPermissionSupported by lazy {
+        try {
+            packageManager.getPermissionInfo(APP_LIST_PERMISSION, 0).protection == PermissionInfo.PROTECTION_DANGEROUS
+        } catch (_: PackageManager.NameNotFoundException) {
+            Settings.Secure.getInt(contentResolver, "oem_installed_apps_runtime_permission_enable", 0) == 1
+        }
+    }
+    private val requestAppListPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        astraFlowInstalled = isAstraFlowInstalled()
+    }
     private var showLegacyProviderNotice by mutableStateOf(false)
     private var translationHelpHidden by mutableStateOf(false)
     private var customFontBusy by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        astraFlowOverrideAccepted = onboarding.getBoolean(ASTRAFLOW_OVERRIDE_ACCEPTED, false)
         translationHelpHidden = onboarding.getBoolean(CapsuleBackup.TRANSLATION_HELP_HIDDEN, false)
         enableEdgeToEdge()
         val version = packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
@@ -149,7 +164,22 @@ class SettingsActivity : ComponentActivity() {
         setContent {
             val themeController = remember { ThemeController(ColorSchemeMode.System) }
             if (ColorOsCompat.isColorOs15) {
-                COUITheme(controller = themeController) { UnsupportedColorOsPage() }
+                COUITheme(controller = themeController) {
+                    UnsupportedSettingsPage(R.string.cos15_unsupported_title, R.string.cos15_unsupported_summary)
+                }
+                return@setContent
+            }
+            if (astraFlowInstalled == true && !astraFlowOverrideAccepted) {
+                COUITheme(controller = themeController) {
+                    UnsupportedSettingsPage(
+                        R.string.astraflow_unsupported_title,
+                        R.string.astraflow_unsupported_summary,
+                        onLongPressAcknowledge = {
+                            onboarding.edit().putBoolean(ASTRAFLOW_OVERRIDE_ACCEPTED, true).apply()
+                            astraFlowOverrideAccepted = true
+                        },
+                    )
+                }
                 return@setContent
             }
             val state by app.state.collectAsState()
@@ -198,6 +228,7 @@ class SettingsActivity : ComponentActivity() {
                     checkForUpdates = { checkForUpdates(version) },
                     openReleases = { openWeb(GitHubUpdates.RELEASES_URL) },
                     copySupportGroup = ::copySupportGroup,
+                    onTroubleshoot = ::troubleshoot,
                     canExportDiagnostics = !diagnosticsBusy,
                     onExportDiagnostics = { exportDiagnostics.launch(DiagnosticReport.fileName()) },
                     canUseBackup = state.connection == Connection.READY && !backupBusy.value,
@@ -210,12 +241,49 @@ class SettingsActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!ColorOsCompat.isColorOs15) {
+            if (appListPermissionSupported && !onboarding.getBoolean(APP_LIST_PERMISSION_CHECKED, false)) {
+                onboarding.edit().putBoolean(APP_LIST_PERMISSION_CHECKED, true).apply()
+                if (canReadAppList()) {
+                    astraFlowInstalled = isAstraFlowInstalled()
+                } else {
+                    requestAppListPermission.launch(APP_LIST_PERMISSION)
+                }
+            } else {
+                astraFlowInstalled = isAstraFlowInstalled()
+            }
+        }
         if (app.state.value.connection != Connection.CHECKING) app.refresh()
     }
 
     private fun saveTranslationHelpHidden(hidden: Boolean) {
         onboarding.edit().putBoolean(CapsuleBackup.TRANSLATION_HELP_HIDDEN, hidden).apply()
         translationHelpHidden = hidden
+    }
+
+    private fun canReadAppList(): Boolean =
+        !appListPermissionSupported || checkSelfPermission(APP_LIST_PERMISSION) == PackageManager.PERMISSION_GRANTED
+
+    private fun isAstraFlowInstalled(): Boolean? {
+        if (!canReadAppList()) return null
+        return try {
+            packageManager.getPackageInfo(ASTRAFLOW_PACKAGE, PackageManager.PackageInfoFlags.of(0))
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            null
+        }
+    }
+
+    private fun troubleshoot() {
+        val installed = isAstraFlowInstalled()
+        astraFlowInstalled = installed
+        when (installed) {
+            true -> Unit
+            false -> notify(R.string.troubleshoot_no_issue)
+            null -> notify(R.string.troubleshoot_app_list_unavailable)
+        }
     }
 
     private fun importCustomFont(uri: Uri) {
@@ -382,6 +450,9 @@ class SettingsActivity : ComponentActivity() {
 }
 
 private const val LAST_STARTED_MAJOR_VERSION = "last_started_major_version"
+private const val APP_LIST_PERMISSION_CHECKED = "app_list_permission_checked"
+private const val ASTRAFLOW_OVERRIDE_ACCEPTED = "astraflow_override_accepted"
+private const val APP_LIST_PERMISSION = "com.android.permission.GET_INSTALLED_APPS"
 private const val SUPPORT_GROUP = "1102727864"
 private const val ASTRAFLOW_PACKAGE = "com.astraflow.tool"
 
@@ -405,6 +476,7 @@ private fun SettingsPage(
     checkForUpdates: () -> Unit,
     openReleases: () -> Unit,
     copySupportGroup: () -> Unit,
+    onTroubleshoot: () -> Unit,
     canUseBackup: Boolean,
     onExport: () -> Unit,
     onImport: () -> Unit,
@@ -686,6 +758,7 @@ private fun SettingsPage(
                                                     },
                                                     canExportDiagnostics, onExportDiagnostics, updateResult,
                                                     checkForUpdates, openReleases,
+                                                    onTroubleshoot = onTroubleshoot,
                                                     openAllContributors = { showAllContributors = true },
                                                     advancedSettings = state.settings.advancedSettings,
                                                     canChangeAdvancedSettings = state.connection == Connection.READY,
@@ -876,6 +949,7 @@ private fun AboutPage(
     updateResult: GitHubUpdates.Result,
     checkForUpdates: () -> Unit,
     openReleases: () -> Unit,
+    onTroubleshoot: () -> Unit,
     openAllContributors: () -> Unit,
     advancedSettings: Boolean,
     canChangeAdvancedSettings: Boolean,
@@ -904,7 +978,7 @@ private fun AboutPage(
                 SupportGroupPreference(copySupportGroup)
             }
             item {
-                TroubleshootingPreference(canExportDiagnostics, onExportDiagnostics)
+                BasicComponent(title = stringResource(R.string.troubleshoot), onClick = onTroubleshoot)
             }
             item {
                 BasicComponent(
@@ -945,39 +1019,6 @@ private fun AboutPage(
             }
         }
     }
-}
-
-@Composable
-private fun TroubleshootingPreference(canExportDiagnostics: Boolean, onExportDiagnostics: () -> Unit) {
-    val packageManager = LocalContext.current.packageManager
-    var astraFlowInstalled by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    val title = stringResource(R.string.troubleshoot)
-    BasicComponent(title = title, onClick = {
-        astraFlowInstalled = try {
-            packageManager.getPackageInfo(ASTRAFLOW_PACKAGE, PackageManager.PackageInfoFlags.of(0))
-            true
-        } catch (_: PackageManager.NameNotFoundException) {
-            false
-        }
-    })
-
-    val installed = astraFlowInstalled ?: return
-    val dismiss = { astraFlowInstalled = null }
-    SettingsDialog(
-        onDismissRequest = dismiss,
-        title = title,
-        message = if (installed) stringResource(R.string.troubleshoot_astraflow_installed)
-            else stringResource(R.string.troubleshoot_send_log, SUPPORT_GROUP),
-        dismissAction = if (installed) null else DialogButtonBarAction(stringResource(android.R.string.cancel), onClick = dismiss),
-        confirmAction = DialogButtonBarAction(
-            text = stringResource(if (installed) android.R.string.ok else R.string.diagnostics_export),
-            enabled = installed || canExportDiagnostics,
-            onClick = {
-                dismiss()
-                if (!installed) onExportDiagnostics()
-            },
-        ),
-    )
 }
 
 @Composable
